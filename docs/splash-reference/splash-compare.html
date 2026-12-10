@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>JUST DO IT splash: original vs rebuild</title>
+<style>
+body{font-family:Segoe UI,system-ui,sans-serif;margin:24px;color:#1b2230;background:#eef2f7}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+p.sub{margin:0 0 16px;color:#5B6B82;font-size:13px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.panel{background:#fff;border-radius:12px;padding:10px;border:1px solid #d9e1ec}
+.panel h2{font-size:13px;font-weight:600;margin:0 0 8px;color:#5B6B82}
+.stage{width:464px;height:252px;display:block;border-radius:6px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 8px}
+button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid #c5cfdc;background:#fff;cursor:pointer}
+button.on{background:#0A70FF;color:#fff;border-color:#0A70FF}
+input[type=range]{width:520px}
+#ro{font-size:13px;color:#1b2230;font-variant-numeric:tabular-nums}
+.sep{width:1px;height:22px;background:#c5cfdc;margin:0 4px}
+</style></head><body>
+<h1>Splash animation: your video vs the rebuild in code</h1>
+<p class="sub">Left: the real frames of <b>Logo Animation.mp4</b>. Right: drawn live from your SVG shapes. Pause and step frame by frame to compare.</p>
+<div class="ctrl">
+  <button data-m="0">1 · Faithful copy (same as your video)</button>
+  <button data-m="1">2 · New splash (centered ring + tick, then slide)</button>
+  <span class="sep"></span>
+  <button data-t="0">Light</button><button data-t="1">Dark</button>
+</div>
+<div class="row">
+  <div class="panel"><h2>Your video (original frames)</h2><canvas id="cv" class="stage" width="928" height="504"></canvas></div>
+  <div class="panel"><h2 id="rt">Rebuild in code</h2>
+  <svg id="sv" class="stage" viewBox="-12.48 -14.74 350.85 190.55">
+    <defs>
+      <clipPath id="ckc"><path d="M19.22,132.67l-6.17-9.39A79.25,79.25,0,0,1,0,79.6H22.5a57,57,0,0,0,4.11,21.31L73.42,70.19l12.14-8L98,80.94,85.8,89Z"/></clipPath>
+    </defs>
+    <rect id="bg" x="-20" y="-20" width="380" height="220" fill="#fff"/>
+    <g id="txt"></g>
+    <g id="icon">
+      <g id="ring"></g>
+      <g clip-path="url(#ckc)" id="chk"></g>
+    </g>
+  </svg></div>
+</div>
+<div class="ctrl">
+  <button id="pp">Pause</button>
+  <button id="bk">◀ frame</button><button id="fw">frame ▶</button>
+  <span class="sep"></span>
+  <button data-s="1">1×</button><button data-s="0.25">¼× slow</button>
+</div>
+<div class="ctrl"><input type="range" id="sc" min="0" max="89" step="1" value="0"><span id="ro"></span></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const RING_P='M40.18,135.44 A68.35,68.35 0 1 0 12.91,64.62', RING_L=349.0;
+const CHK_ARC='M11.25,79.6 A68.35,68.35 0 0 0 22.46,117.1', ARC_L=39.72;
+const CHK_LINE='M22.46,117.1 L91.78,71.57', CHK_L=122.66;
+const CORNER='22.46,117.1 13.05,123.28 19.22,132.67 28.64,126.5';
+const LET=[
+ ['M201.56,73.07a10.06,10.06,0,0,0,3.94-4.82c.74-1.89,1.11-4.94,1.11-9.31V31.33H195.450v29c0,2.74-.3,3.4-.33,3.46l0,.06H195a3.18,3.18,0,0,1-1.5-.46,10.74,10.74,0,0,1-2.5-2.28l-1.28-1.45-8,7.49,1.09,1.35c3.37,4.19,7.53,6.32,12.38,6.32A11.42,11.42,0,0,0,201.56,73.07Z',0],
+ ['M218.88,72.62a15.59,15.59,0,0,0,8.33,2.22,16.45,16.45,0,0,0,6.37-1.16A14.27,14.27,0,0,0,241.46,65a34.83,34.830,0,0,0,.73-8.64v-25H231v26c0,3.2-.28,4.29-.41,4.6a2.84,2.84,0,0,1-1.21,1.38,4.25,4.25,0,0,1-2.36.6,4,4,0,0,1-2.16-.52,2.68,2.68,0,0,1-1.13-1.28,10.9,10.9,0,0,1-.42-3.85v-27H212.18v25c0,4.94.5,8.42,1.52,10.63A13.17,13.17,0,0,0,218.88,72.62Z',1],
+ ['M257.27,41.51a1.64,1.64,0,0,1,1.17-.34c1.35,0,2.81,1.09,4.35,3.23L264,46.08l8.41-7.42-1.21-1.41a21.75,21.75,0,0,0-6.26-5.35,13.88,13.88,0,0,0-6.38-1.55,12.56,12.56,0,0,0-8.88,3.4A11,11,0,0,0,246,42a12,12,0,0,0,2.15,6.63c1.36,2,4.16,4.8,8.57,8.4a25.32,25.32,0,0,1,4,3.7,2.59,2.59,0,0,1,.61,1.52,1.44,1.44,0,0,1-.64,1.13,2.87,2.87,0,0,1-2,.66c-1.68,0-3.29-1.4-4.79-4.17L253,58.19l-9.37,5.66.78,1.55a17.91,17.91,0,0,0,5.91,7.1,14.69,14.69,0,0,0,8.25,2.34,13.910,13.91,0,0,0,9.89-3.62A12.23,12.23,0,0,0,272.34,62a12.68,12.68,0,0,0-1.11-5.3,17.51,17.51,0,0,0-3.54-4.87c-.41-.42-1.41-1.35-5.26-4.58a46,46,0,0,1-5.13-4.68,1.14,1.14,0,0,1-.28-.71C257,41.76,257.12,41.64,257.27,41.51Z',2],
+ ['M272.72 42.36 279.61 42.36 279.61 73.86 290.84 73.86 290.84 42.36 297.91 42.36 297.91 31.33 272.72 31.33Z',3],
+ ['M209.86,87.63c-3-1.55-7.42-2.3-13.42-2.3H185.82v42.53h10.76c5.26,0,8.9-.33,11.14-1a16.35,16.35,0,0,0,6.41-3.85,19.11,19.11,0,0,0,4.57-6.91,24.28,24.28,0,0,0,1.62-8.93,23.94,23.94,0,0,0-2.91-11.94A18.28,18.28,0,0,0,209.86,87.63ZM209.11,107a12.55,12.55,0,0,1-1.24,5.88A6.93,6.93,0,0,1,205,116c-.86.44-2.68,1-6.49,1H196.9V96.2h.63c4.06,0,7,.85,8.68,2.52C208.16,100.64,209.11,103.34,209.11,107Z',5],
+ ['M244.22,84.35a22.33,22.33,0,0,0-15.81,37.87,22.12,22.12,0,0,0,31.37.19,21.52,21.52,0,0,0,6.39-15.69,21.76,21.76,0,0,0-6.46-15.86A21.18,21.18,0,0,0,244.22,84.35Zm.05,33.59a10.74,10.74,0,0,1-7.05-2.5,10.54,10.54,0,0,1-3.93-8.72,11.13,11.13,0,0,1,3.14-8.21,10.84,10.84,0,0,1,15.42.08,11.83,11.83,0,0,1,0,16.13A10.16,10.16,0,0,1,244.27,117.94Z',6],
+ ['M286.67 85.33H297.75V127.87H286.67Z',8],
+ ['M299.25 85.33 299.25 96.36 306.130 96.36 306.13 127.86 317.37 127.86 317.37 96.36 324.43 96.36 324.43 85.33Z',9]
+];
+// measured from the video, per frame
+const RING={start:0,v:[0,0,0,0,0,0,.1,.9,2.3,4.3,7.2,11.0,15.9,21.9,29.5,38.9,50.9,65.9,86.3,111.7,151.4,204.3,253.5,280.1,291.1,293.6].map(x=>x/293.6)};
+const CHK={start:25,v:[0,2.1,4.3,8.5,13.8,19.2,26.4,35.4,49,53.5,62,70.2,78.6,87,94.3,102.7,109,114.3,118.5,120.6,122.66].map(x=>x/122.66)};
+const BLR=[4,3,2,1.2,.6,.3,0,0,0];
+const OFF=[46,24,19.2,12.6,7.9,4.2,1.9,0.4,0], OPA=[0.12,.6,.78,.82,.89,.95,.97,.99,1];
+const TH=[{bg:'#FFFFFF',ink:'#0A70FF'},{bg:'#0B1220',ink:'#FFFFFF'}];
+const tab=(t,F)=>{const x=F-t.start;if(x<=0)return t.v[0];if(x>=t.v.length-1)return t.v[t.v.length-1];const i=Math.floor(x);return t.v[i]+(t.v[i+1]-t.v[i])*(x-i)};
+const seq=(a,x)=>{if(x<=0)return a[0];if(x>=a.length-1)return a[a.length-1];const i=Math.floor(x);return a[i]+(a[i+1]-a[i])*(x-i)};
+const io=x=>{x=Math.max(0,Math.min(1,x));return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+function el(n,a,p){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+function strokes(parent,d,w,color,extra){const L=[];for(let j=0;j<5;j++)L.push(el('path',Object.assign({d,fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'butt',opacity:j?0.25:1},extra||{}),parent));return L}
+const ringL=strokes(document.getElementById('ring'),RING_P,22.5,'#00E5FF');
+const chkA=strokes(document.getElementById('chk'),CHK_ARC,22.6,'#0A70FF');
+const chkB=strokes(document.getElementById('chk'),CHK_LINE,23,'#0A70FF');
+const chkC=[0,1,2,3,4].map(j=>el('polygon',{points:CORNER,opacity:j?0.25:1,fill:'#0A70FF','stroke-width':1.2},document.getElementById('chk')));
+const chkL=chkA.concat(chkB);
+function lens(L,p,v){const c=p*L,T=0.45*v*L,s=Math.max(0,c-T/2);return [0,1,2,3,4].map(j=>Math.min(L,j?s+T*j/4:s))}
+function setTrail(layers,L,p,v){lens(L,p,v).forEach((len,j)=>layers[j].setAttribute('stroke-dasharray',`${len} ${3*L}`))}
+function setCheck(p,v){const ls=lens(CHK_L,p,v),past=ls[0]>ARC_L;ls.forEach((s,j)=>{
+ chkA[j].setAttribute('stroke-dasharray',`${Math.min(s,ARC_L)} 999`);
+ chkB[j].setAttribute('stroke-dasharray',`${past?Math.max(0,s-ARC_L):0} 999`);
+ chkC[j].setAttribute('visibility',j===0&&s>ARC_L?'visible':'hidden')})}
+const svg=document.getElementById('sv'),defs=svg.querySelector('defs'),txt=document.getElementById('txt');
+const letters=LET.map(([d,idx],i)=>{const f=el('filter',{id:'b'+i,filterUnits:'userSpaceOnUse',x:-50,y:-100,width:450,height:400},defs);const gb=el('feGaussianBlur',{stdDeviation:'0 0'},f);
+ const g=el('g',{filter:`url(#b${i})`},txt);const p=el('path',{d},g);return{idx,g,p,gb}});
+let M=0,TT=0,SP=1,F=0,playing=true,last=null,hold=0;
+const MAXF=()=>M?104:89;
+function render(){
+ const f=F, th=TH[TT];
+ document.getElementById('bg').setAttribute('fill',th.bg);
+ const r=tab(RING,f),rv=r-tab(RING,f-1);setTrail(ringL,RING_L,r,rv);
+ const c=tab(CHK,f),cv=c-tab(CHK,f-1);setCheck(c,cv);chkC.forEach(e=>{e.setAttribute('fill',th.ink);e.setAttribute('stroke',th.ink)});chkL.forEach(e=>e.setAttribute('stroke',th.ink));
+ const dx=M?82.6*(1-io((f-48)/18)):0;document.getElementById('icon').setAttribute('transform',`translate(${dx} 0)`);
+ const base=M?62:52;
+ letters.forEach(L=>{const x=f-(base+L.idx);L.p.setAttribute('fill',th.ink);
+  if(x<0){L.g.setAttribute('opacity',0);return}
+  const off=seq(OFF,x),vel=Math.max(0,seq(OFF,x-1)-off);
+  L.g.setAttribute('opacity',seq(OPA,x));L.g.setAttribute('transform',`translate(0 ${off})`);{const b=seq(BLR,x);L.gb.setAttribute("stdDeviation",`${(b*.5).toFixed(2)} ${b.toFixed(2)}`)}});
+ const fi=Math.min(89,Math.floor(f));ctx.drawImage(img,(fi%10)*464,Math.floor(fi/10)*252,464,252,0,0,928,504);
+ const ph=M?(f<46?' · System splash (Android draws this part)':' · App splash (code)'):'';
+ document.getElementById('ro').textContent=`Frame ${Math.floor(f)} · ${(f/30).toFixed(2)} s${ph}`;
+ const sc=document.getElementById('sc');sc.max=MAXF();sc.value=Math.floor(f);
+}
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),img=new Image();
+img.onload=()=>{render();requestAnimationFrame(loop)};img.src='original_frames.jpg';
+function loop(ts){if(playing){if(last!=null){const dt=(ts-last)/1000;if(F>=MAXF()){hold+=dt;if(hold>0.8){F=0;hold=0}}else F=Math.min(MAXF(),F+dt*30*SP)}last=ts;render()}requestAnimationFrame(loop)}
+function seg(attr,val){document.querySelectorAll(`button[data-${attr}]`).forEach(b=>b.classList.toggle('on',+b.dataset[attr]===val))}
+function setPlay(p){playing=p;last=null;document.getElementById('pp').textContent=p?'Pause':'Play'}
+document.querySelectorAll('button[data-m]').forEach(b=>b.onclick=()=>{M=+b.dataset.m;seg('m',M);F=0;document.getElementById('rt').textContent=M?'New splash, rebuilt in code':'Rebuild in code (faithful copy)';render()});
+document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{TT=+b.dataset.t;seg('t',TT);render()});
+document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=()=>{SP=+b.dataset.s;seg('s',SP)});
+document.getElementById('pp').onclick=()=>setPlay(!playing);
+document.getElementById('bk').onclick=()=>{setPlay(false);F=Math.max(0,Math.floor(F)-1);render()};
+document.getElementById('fw').onclick=()=>{setPlay(false);F=Math.min(MAXF(),Math.floor(F)+1);render()};
+document.getElementById('sc').oninput=e=>{setPlay(false);F=+e.target.value;render()};
+seg('m',0);seg('t',0);seg('s',1);
+window.__set=(m,f)=>{M=m;seg('m',m);setPlay(false);F=f;render()};
+window.__crop=async(FR,mode,u)=>{document.getElementById('ov')?.remove();const [ux,uy,uw,uh]=u,k=1.3225,cols=Math.min(FR.length,4),tW=200,tH=Math.round(200*uh/uw),rows=Math.ceil(FR.length/cols);
+const c=document.createElement('canvas');c.width=cols*tW;c.height=rows*(2*tH+6);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const sv=document.getElementById('sv');
+for(let i=0;i<FR.length;i++){const f=FR[i];window.__set(mode,f);const fo=Math.min(89,f);
+ const col=i%cols,y0=Math.floor(i/cols)*(2*tH+6);
+ x.drawImage(img,(fo%10)*464+(ux+12.48)*k,Math.floor(fo/10)*252+(uy+14.74)*k,uw*k,uh*k,col*tW,y0,tW,tH);
+ const s=new XMLSerializer().serializeToString(sv).replace(/viewBox="[^"]*"/,`viewBox="${ux} ${uy} ${uw} ${uh}"`).replace('<svg',`<svg width="${tW}" height="${tH}"`);
+ const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);await im.decode();x.drawImage(im,col*tW,y0+tH,tW,tH);
+ x.strokeStyle='#bbb';x.strokeRect(col*tW+.5,y0+.5,tW-1,2*tH-1);x.fillStyle='#000';x.font='11px sans-serif';x.fillText('f'+f+' video',col*tW+3,y0+11);x.fillText('f'+f+' code',col*tW+3,y0+tH+11)}
+const o=document.createElement('img');o.src=c.toDataURL();o.id='ov';o.style='position:fixed;left:0;top:0;z-index:9;background:#fff';document.body.appendChild(o);return 'done'};
+</script></body></html>
