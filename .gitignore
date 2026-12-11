@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Private build specification for Claude (kept locally, never committed)
+/JUST-DO-IT-build-prompt.md
