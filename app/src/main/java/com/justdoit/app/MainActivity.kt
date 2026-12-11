@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.splashscreen.SplashScreenViewProvider
+import com.justdoit.app.ui.home.DatabaseCheckViewModel
 import com.justdoit.app.ui.home.PlaceholderHomeScreen
 import com.justdoit.app.ui.splash.AppSplash
 import com.justdoit.app.ui.splash.SplashViewModel
@@ -37,6 +38,7 @@ import kotlin.math.abs
 class MainActivity : AppCompatActivity() {
 
     private val splash: SplashViewModel by viewModels()
+    private val databaseCheck: DatabaseCheckViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -55,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             JustDoItTheme {
                 Box(Modifier.fillMaxSize()) {
-                    PlaceholderHomeScreen()
+                    PlaceholderHomeScreen(databaseCheck.lines)
                     if (!splash.isFinished) AppSplash(splash)
                 }
             }

@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.room)
 }
 
 // ---------------------------------------------------------------------------
@@ -171,6 +172,19 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            // Robolectric runs the database tests on the PC with Android's own SQLite.
+            // (No instrumented tests on the phone: running them uninstalls the app, deleting its data.)
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+room {
+    // Every schema version is exported here and committed. MigrationTest rebuilds each one
+    // from these files and migrates it to the current version.
+    schemaDirectory("$projectDir/schemas")
 }
 
 // Run the font check before anything else is built, and the signing check
@@ -191,10 +205,18 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
 
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.kotlinx.coroutines.android)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
