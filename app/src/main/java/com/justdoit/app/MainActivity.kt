@@ -30,6 +30,8 @@ import kotlin.math.abs
  *    the app splash already shows the identical picture, so nothing jumps.
  * 3. The app splash (Compose) slides the icon left, brings in the text and fades into the
  *    main screen, which has been loading underneath all along.
+ * When returning to the app instead (also after Android killed it in the background), there's
+ * no app splash: the system splash goes as soon as the app is ready, showing the restored screen.
  */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -41,9 +43,11 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        splash.decide(restoredFromSavedState = savedInstanceState != null)
+        Log.d(TAG, "App splash: plays=${splash.playsAppSplash}, restored=${savedInstanceState != null}")
         splashScreen.setOnExitAnimationListener { provider -> handOverFromSystemSplash(provider) }
-        if (savedInstanceState != null) {
-            // Recreated (e.g. rotated) before the system splash handed over: no handover will
+        if (savedInstanceState != null && splash.playsAppSplash) {
+            // Rotated during the splash, before the system splash handed over: no handover will
             // come for this activity, so start the app splash now instead of waiting forever.
             splash.start(System.nanoTime())
         }

@@ -23,8 +23,11 @@ internal object ColdStart {
  */
 class SplashViewModel : ViewModel() {
 
-    /** Whether the app splash plays at all (only on a cold start). */
-    val playsAppSplash: Boolean = ColdStart.claim()
+    private var decided = false
+
+    /** Whether the app splash plays at all. Set once by [decide]. */
+    var playsAppSplash: Boolean = false
+        private set
 
     /** When the system splash was removed and the app splash timeline started; null = not yet. */
     var startNanos: Long? by mutableStateOf(null)
@@ -34,9 +37,35 @@ class SplashViewModel : ViewModel() {
     var skipNanos: Long? by mutableStateOf(null)
         private set
 
-    /** True once the splash has faded out (or never played). */
-    var isFinished: Boolean by mutableStateOf(!playsAppSplash)
+    /** True once the splash has faded out (or if it doesn't play). */
+    var isFinished: Boolean by mutableStateOf(true)
         private set
+
+    /**
+     * Decides, once per ViewModel, whether the app splash plays. Call it from the activity's
+     * onCreate with whether the activity was restored from saved state.
+     *
+     * - Cold start (new process, nothing restored): plays.
+     * - Returning after Android killed the process in the background (new process, but the
+     *   activity is restored from saved state): doesn't play; the user goes straight back to
+     *   the screen they were on.
+     * - Rotation: the ViewModel survives, so the first decision stands and a running splash
+     *   carries on.
+     * - Reopening while the process is alive: [ColdStart] has already been claimed; doesn't play.
+     */
+    fun decide(restoredFromSavedState: Boolean) {
+        if (decided) return
+        // Claimed either way, so later launches in this process skip the splash too.
+        decide(restoredFromSavedState, newProcess = ColdStart.claim())
+    }
+
+    /** [decide] with the "first activity of this process" answer given (for tests). */
+    internal fun decide(restoredFromSavedState: Boolean, newProcess: Boolean) {
+        if (decided) return
+        decided = true
+        playsAppSplash = newProcess && !restoredFromSavedState
+        isFinished = !playsAppSplash
+    }
 
     fun start(nowNanos: Long) {
         if (startNanos == null) startNanos = nowNanos
