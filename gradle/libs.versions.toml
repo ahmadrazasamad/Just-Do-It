@@ -10,6 +10,7 @@ appcompat = "1.8.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 composeBom = "2026.12.00"
+coreSplashscreen = "1.2.0"
 
 # Dependency injection
 hilt = "2.61"
@@ -22,6 +23,7 @@ espressoCore = "3.7.0"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 
