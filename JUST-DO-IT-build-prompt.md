@@ -16,19 +16,21 @@ Every design decision should respect that rule.
 - **Build in phases, not all at once.** Do exactly one phase, then stop. At the end of each phase:
   1. Build the project from the command line to make sure it compiles (`gradlew.bat assembleDebug`, with `JAVA_HOME` set to Android Studio's bundled JDK: `C:\Program Files\Android\Android Studio\jbr`), and run the unit tests if the phase has any. Fix any errors before handing over.
   2. Give me a short summary of what you built and a **test checklist** of what to try on my phone.
-  3. Commit the phase to Git with a clear message.
-  4. **Wait** until I confirm the phase works (or report bugs). After I confirm, push the commits to `origin`. Then wait for me to say "continue" before starting the next phase.
+  3. **Don't commit or push.** I run every Git commit and push myself. Give me a ready-to-use **commit message** for the phase (a short subject line, a blank line, then a few bullet points). If the phase is big, you may suggest splitting it into several commits, each with its message and the files it covers.
+  4. **Wait** until I confirm the phase works (or report bugs), and wait for me to say "continue" before starting the next phase.
+- Never run `git commit`, `git push`, or anything that rewrites Git history. Reading Git (`git status`, `git diff`, `git log`) is fine.
 - If anything in this prompt is unclear or a decision is mine to make, **ask me before starting** rather than guessing.
 - Use current stable library versions. Check what my Android Studio / Gradle setup has instead of inventing version numbers.
 - Explain things in plain language; I'm comfortable with Android Studio but I want to understand what changed.
 - A second Claude chat reviews each phase for me. Keep commit messages and phase summaries clear enough that someone reading the Git history can follow what changed and why.
+- **The repository is public**, to showcase the project. Never put secrets, passwords, signing files, personal data, or the Century Gothic font file in it.
 
 ## My environment
 
 - Windows 10, **Android Studio 2026.2.3**, installed in `C:\Program Files\Android\Android Studio` (bundled JDK in `jbr`, Java 25).
 - Android SDK: `C:\Users\hp\AppData\Local\Android\Sdk`.
 - Phone: **Samsung Galaxy A16**, **One UI 9.0 (Android 17)**. Connected over USB with USB debugging.
-- Project folder: `E:\MobileAppDevelopment\JustDoIT`, a Git repository on branch `master` with remote `origin` = `https://github.com/ahmadrazasamad/Just-Do-It.git` (**private** repository).
+- Project folder: `E:\MobileAppDevelopment\JustDoIT`, a Git repository on branch `master` with remote `origin` = `https://github.com/ahmadrazasamad/Just-Do-It.git` (**public** repository).
 - Python 3.13 with OpenCV (`cv2`) is installed, if you need to inspect video frames.
 
 ## Tech stack (decided)
@@ -59,19 +61,34 @@ Android only installs an update over an existing app if both are signed with the
 
 Source folder: `E:\Graphics and Video(Completed)\Just Do It`
 
-**Copy only these files** into the project (do not copy any `.mp4`, `.mov`, `.aep`, `.ai` or PNG files):
+The light and dark SVG versions have **identical shapes**; only the color of the check mark and text differs. So the app uses **one file per shape**, and the colors come from the theme.
+
+**Copy only these 2 files** into the project folder `design/logo/` (do not copy the Dark BG SVGs or any `.mp4`, `.mov`, `.aep`, `.ai` or PNG files). They're my own designs and are committed as the source of truth for the logo:
 
 | File | Use |
 |---|---|
-| `logo_Icon - Light BG.svg` | App icon (light), in-app logo and splash icon on light theme |
-| `logo_Icon - Dark BG.svg` | In-app logo and splash icon on dark theme |
-| `logo_Full Logo - Light BG.svg` | Full logo (icon + "JUST DO IT" text), light theme (splash, About screen, empty states) |
-| `logo_Full Logo - Dark BG.svg` | Full logo, dark theme |
+| `logo_Icon - Light BG.svg` | The icon (ring + check mark): launcher icon, splash icon, in-app logo |
+| `logo_Full Logo - Light BG.svg` | The full logo (icon + "JUST DO IT" text): splash, About screen, empty states |
 
-- Convert the SVGs to Android **VectorDrawable** XML (the paths are simple; the SVGs use CSS classes `.cls-1`/`.cls-2`, so map those to `fillColor`). Keep them as vectors, not PNGs. Icon canvas is 159.19 × 159.19; full logo canvas is 324.43 × 159.19.
-- Light version: **cyan (#00E5FF) open ring**, **blue (#0A70FF) check mark and text**. Dark version: cyan ring, **white (#FFFFFF) check mark and text**.
+**Logo colors** (class `.cls-1` = ring, `.cls-2` = check mark and text):
+
+| Part | Light theme | Dark theme |
+|---|---|---|
+| Ring | `#00E5FF` | `#00E5FF` |
+| Check mark and text | `#0A70FF` | `#FFFFFF` |
+
+How to apply them:
+- **XML drawables** (system splash, launcher icon, widget): convert each SVG to **one** VectorDrawable in `res/drawable`, with `fillColor` pointing to color resources (`@color/logo_ring`, `@color/logo_mark`) defined in `values/` and `values-night/`. Keep them as vectors, not PNGs.
+- **Compose** (in-app logo, app splash): draw the logo from the same paths with colors taken from the app theme, so it always matches the theme the app is actually showing.
+- **Manual theme override:** when I pick Light or Dark in Settings (instead of System), apply it app-wide (`AppCompatDelegate.setDefaultNightMode`, or `UiModeManager.setApplicationNightMode` where available), so `values-night` resources, the widget and the system splash follow my choice too, not just Compose.
+- Icon canvas is 159.19 × 159.19; full logo canvas is 324.43 × 159.19.
+- The launcher icon's **monochrome** layer and the **notification icon** are single-color silhouettes made from the same icon path.
 - `Logo Animation.mp4` stays in the source folder as a **timing reference only** for the splash (see Phase 2). It is not part of the app.
-- **Font:** the logo text uses **Century Gothic Bold**. Copy it from `C:\Windows\Fonts\GOTHICB.TTF` into `res/font/` (personal use only; it's a commercial font, which is one reason the repository is private). Use it for **headings, screen titles and the app name**. Use the system default sans-serif for task text and body text, for readability.
+- **Font:** the logo text uses **Century Gothic Bold**. Use it for **headings, screen titles and the app name**. Use the system default sans-serif for task text and body text, for readability.
+  - It's a commercial font licensed with Windows, so it must **never be committed** to the public repository.
+  - Don't put it in `src/`. Add a small Gradle task that, at build time, copies `C:\Windows\Fonts\GOTHICB.TTF` into a generated resource folder under `app/build/` (registered as an extra `res` source folder), as `res/font/century_gothic_bold.ttf`.
+  - If the file isn't found, the build must fail with a clear message saying where to get it, not an obscure resource error.
+  - Also add `*.ttf` / `*.otf` under the app's `res/font/` to `.gitignore` as a safety net.
 
 ## Visual design
 
@@ -173,7 +190,7 @@ The icon is centered and recreates the ring and tick animation, frames 0–45 of
 - **0–0.17 s:** blank background.
 - **Ring (frames 6–25):** a trim path that starts at the ring's bottom end (next to the tick) and goes around bottom → right → top to its upper-left end. Slow start, fastest in the last third, quick settle. Soft, motion-blurred leading edge.
 - **Tick (frames 26–45):** a trim path from the top of the short arm, down its curve, around the corner, then up the long arm to the tip. Soft leading edge. At frame 33 the short arm and the corner are complete together; never show a half-drawn corner or a faint "ghost" corner ahead of the stroke.
-- Light theme uses the light icon (blue tick), dark theme the dark icon (white tick).
+- The tick is blue (`#0A70FF`) in light theme and white in dark theme, through the `@color/logo_mark` resource (see "Logo colors").
 - 1 s is only Google's recommendation, not a hard limit. Keep the system splash on screen (`setKeepOnScreenCondition`) until the icon animation has fully played. Test it on my phone in Phase 2. If One UI cuts it short: first drop the 0.17 s blank lead; if it's still too long, speed ring + tick up about 25% to fit 1 s.
 
 ### 2. App splash (Compose)
@@ -204,9 +221,9 @@ A plain static icon on the system splash, then the app splash plays as normal.
 
 ## Phases
 
-**Phase 0: Me (manual setup, before you start).** I create a new project in Android Studio: *Empty Activity* (Compose), name **JUST DO IT**, package `com.justdoit.app`, language Kotlin, minimum SDK API 26, Kotlin DSL build files, in `E:\MobileAppDevelopment\JustDoIT`, and run it once on my phone to confirm the phone connection works. The folder already holds this prompt file, `docs/splash-reference/`, and the Git repository; keep them and commit them with the project. When you start, inspect the project Android Studio generated before changing anything.
+**Phase 0: Me (manual setup, before you start).** I create a new project in Android Studio: *Empty Activity* (Compose), name **JUST DO IT**, package `com.justdoit.app`, language Kotlin, minimum SDK API 26, Kotlin DSL build files, in `E:\MobileAppDevelopment\JustDoIT`, and run it once on my phone to confirm the phone connection works. The folder already holds this prompt file, `docs/splash-reference/`, and the Git repository; keep them. When you start, inspect the project Android Studio generated before changing anything.
 
-**Phase 1: Foundation.** `.gitignore` for Android (including signing files), version catalog and dependencies, Hilt, **release keystore and signing for debug + release builds** (see "Signing"), theme (palette, Century Gothic typography, shapes, light/dark), copy the brand assets, convert SVGs to vector drawables, adaptive launcher icon with monochrome layer, app name. A placeholder home screen showing the full logo, to check theme and fonts on my phone. Confirm with me that the installed app is signed with the new key.
+**Phase 1: Foundation.** `.gitignore` for Android (including signing files and the font), version catalog and dependencies, Hilt, the build-time font copy (see "Brand assets"), **release keystore and signing for debug + release builds** (see "Signing"), theme (palette, Century Gothic typography, shapes, light/dark), copy the brand assets, convert SVGs to vector drawables, adaptive launcher icon with monochrome layer, app name. A placeholder home screen showing the full logo, to check theme and fonts on my phone. Confirm with me that the installed app is signed with the new key.
 
 **Phase 2: Splash.** System splash with the animated icon + Compose app splash, as described above. Compare against `docs/splash-reference/` and the video.
 
@@ -228,6 +245,6 @@ Then: DAOs, repository, schema export, migration test setup, seeded default list
 
 **Phase 8: Widget.**
 
-**Phase 9: Polish and release build.** Animations, empty states, accessibility pass, 20,000-task performance test, final bug sweep, and a **release APK** signed with the same key from Phase 1, installed as an update over the existing app (no uninstall).
+**Phase 9: Polish and release build.** Animations, empty states, accessibility pass, 20,000-task performance test, final bug sweep, and a **release APK** signed with the same key from Phase 1, installed as an update over the existing app (no uninstall). Also write a showcase **`README.md`** for the public repository: what the app is and why it exists, features, screenshots (light and dark), tech stack, architecture overview, and how to build it (including the font note).
 
 Start by asking any questions you have, then wait for me to confirm Phase 0 is done.
