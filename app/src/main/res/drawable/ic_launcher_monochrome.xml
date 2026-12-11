@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Adaptive launcher icon, monochrome layer (Android 13+ themed icons, Samsung themes):
+    a single-color silhouette of the logo icon, same size and position as the foreground (52dp).
+    The system recolors it, so only the shape matters.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.32665"
+        android:scaleY="0.32665"
+        android:translateX="28"
+        android:translateY="28">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M79.6,159.19a79.1,79.1,0,0,1-45.94-14.58l13-18.37A57.1,57.1,0,1,0,79.6,22.5,57.45,57.45,0,0,0,23.88,67.06l-22-4.92A79.6,79.6,0,1,1,79.6,159.19Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M19.22,132.67l-6.17-9.39A79.25,79.25,0,0,1,0,79.6H22.5a57,57,0,0,0,4.11,21.31L73.42,70.19l12.14-8L98,80.94,85.8,89Z" />
+    </group>
+</vector>

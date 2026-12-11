@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <!-- Brand palette. The Compose theme (ui/theme/Color.kt) uses the same values. -->
+    <color name="brand_cyan">#FF00E5FF</color>
+    <color name="brand_blue">#FF0A70FF</color>
+    <color name="brand_navy">#FF0B1220</color>
+    <color name="brand_off_white">#FFF6F9FC</color>
+    <color name="brand_slate">#FF5B6B82</color>
+    <color name="brand_coral">#FFFF5C6C</color>
+
+    <!-- Logo colors: ring is always cyan; check mark and text are blue here, white in values-night. -->
+    <color name="logo_ring">@color/brand_cyan</color>
+    <color name="logo_mark">@color/brand_blue</color>
+
+    <!-- Window and splash background: off-white here, navy in values-night. -->
+    <color name="app_background">@color/brand_off_white</color>
+
+    <!-- Launcher icon background: always white (the foreground always has the blue tick). -->
+    <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>

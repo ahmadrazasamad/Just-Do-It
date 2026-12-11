@@ -1,18 +1,34 @@
-*.iml
+# Gradle and build output
 .gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
+*.iml
 local.properties
+
+# Android Studio: per-user / per-machine settings (JDK name, device picker, caches).
+# Only the folder's own .gitignore (committed in Phase 0) stays tracked.
+/.idea/*
+!/.idea/.gitignore
+
+# Signed builds made with Android Studio's "Generate Signed App Bundle / APK"
+/app/release/
+
+# Signing: the keystore and its passwords live outside the project
+# (../JustDoIT-signing/) and must never be committed, wherever they end up.
+*.jks
+*.keystore
+keystore.properties
+
+# Century Gothic Bold is licensed with Windows and must never be committed.
+# Each developer copies it in locally (see the check in app/build.gradle.kts).
+/app/src/main/res/font/century_gothic_bold.ttf
+/app/src/main/res/font/*.ttf
+/app/src/main/res/font/*.otf
+
+# macOS
+.DS_Store
 
 # Private build specification for Claude (kept locally, never committed)
 /JUST-DO-IT-build-prompt.md

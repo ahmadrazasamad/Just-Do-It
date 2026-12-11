@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The logo icon (ring + check mark), converted from design/logo/logo_Icon - Light BG.svg.
+    Colors come from @color/logo_ring and @color/logo_mark, so the check mark is blue in the
+    light theme and white in the dark theme.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="159.19dp"
+    android:height="159.19dp"
+    android:viewportWidth="159.19"
+    android:viewportHeight="159.19">
+    <path
+        android:name="ring"
+        android:fillColor="@color/logo_ring"
+        android:pathData="M79.6,159.19a79.1,79.1,0,0,1-45.94-14.58l13-18.37A57.1,57.1,0,1,0,79.6,22.5,57.45,57.45,0,0,0,23.88,67.06l-22-4.92A79.6,79.6,0,1,1,79.6,159.19Z" />
+    <path
+        android:name="mark"
+        android:fillColor="@color/logo_mark"
+        android:pathData="M19.22,132.67l-6.17-9.39A79.25,79.25,0,0,1,0,79.6H22.5a57,57,0,0,0,4.11,21.31L73.42,70.19l12.14-8L98,80.94,85.8,89Z" />
+</vector>

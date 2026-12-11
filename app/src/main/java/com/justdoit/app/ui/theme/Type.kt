@@ -2,33 +2,31 @@ package com.justdoit.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import com.justdoit.app.R
 
-// Set of Material typography styles to start with
+/**
+ * Century Gothic Bold, the logo's font. Used for headings, screen titles and the app name.
+ * The file isn't in Git (licensing); see the font check in app/build.gradle.kts.
+ */
+val CenturyGothic = FontFamily(Font(R.font.century_gothic_bold, FontWeight.Bold))
+
+private val Default = Typography()
+
+private fun TextStyle.heading() = copy(fontFamily = CenturyGothic, fontWeight = FontWeight.Bold)
+
+/**
+ * Display, headline and large title styles use Century Gothic Bold. Everything else (task
+ * text, body text, labels) keeps the phone's default sans-serif for readability.
+ */
 val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+    displayLarge = Default.displayLarge.heading(),
+    displayMedium = Default.displayMedium.heading(),
+    displaySmall = Default.displaySmall.heading(),
+    headlineLarge = Default.headlineLarge.heading(),
+    headlineMedium = Default.headlineMedium.heading(),
+    headlineSmall = Default.headlineSmall.heading(),
+    titleLarge = Default.titleLarge.heading(),
 )

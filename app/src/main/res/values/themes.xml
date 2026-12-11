@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.JUSTDOIT" parent="android:Theme.Material.Light.NoActionBar" />
+    <!--
+        AppCompat DayNight base, so a manual Light/Dark choice in Settings (Phase 7) can be
+        applied app-wide with AppCompatDelegate, including values-night resources.
+        The window background matches the app background, so there's no white flash in dark mode.
+        Everything else is styled in Compose (ui/theme).
+    -->
+    <style name="Theme.JUSTDOIT" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
 </resources>
