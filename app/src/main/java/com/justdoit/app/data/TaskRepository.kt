@@ -99,16 +99,26 @@ class TaskRepository @Inject constructor(
      */
     suspend fun remindersToSchedule(): List<ReminderSlot> {
         val now = time.nowMillis()
-        val zone = time.zone()
         return tasks.getActive().mapNotNull { task ->
-            val snooze = task.snoozedUntil
-            val due = task.dueDate.atTime(task.dueTime).atZone(zone).toInstant().toEpochMilli()
-            when {
-                snooze != null && snooze > now -> ReminderSlot(task.id, snooze)
-                due > now -> ReminderSlot(task.id, due)
-                else -> null // already due: it shows as overdue, no notification
-            }
+            val at = reminderAt(task)
+            // Already due: it shows as overdue, no notification.
+            if (at > now) ReminderSlot(task.id, at) else null
         }
+    }
+
+    /** When a task's due date and time is, in the phone's current time zone. */
+    fun dueMillis(task: TaskEntity): Long =
+        task.dueDate.atTime(task.dueTime).atZone(time.zone()).toInstant().toEpochMilli()
+
+    /** When a task reminds: at its due time, or when its snooze ends if that's later. */
+    fun reminderAt(task: TaskEntity): Long = maxOf(dueMillis(task), task.snoozedUntil ?: Long.MIN_VALUE)
+
+    /** Active tasks whose due date and time have passed, oldest first (for the daily summary). */
+    suspend fun overdueTasks(): List<TaskEntity> {
+        val now = time.nowMillis()
+        return tasks.getActive()
+            .filter { dueMillis(it) < now }
+            .sortedWith(compareBy({ it.dueDate }, { it.dueTime }))
     }
 
     // =========================================================================================

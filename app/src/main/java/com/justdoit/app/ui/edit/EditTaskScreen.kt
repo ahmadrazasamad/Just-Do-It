@@ -3,6 +3,7 @@ package com.justdoit.app.ui.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import com.justdoit.app.data.TextRules
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogDate
 import com.justdoit.app.ui.common.DuePickerDialogTime
+import com.justdoit.app.ui.common.RepeatText
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
 import com.justdoit.app.ui.common.rememberDueFormat
@@ -53,7 +55,7 @@ import com.justdoit.app.ui.theme.JustDoItTheme
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** The full edit screen: title, note, list, date and time. (Repeat comes in Phase 5.) */
+/** The full edit screen: title, note, list, date, time and repeat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
@@ -61,11 +63,13 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
     val lists by viewModel.lists.collectAsStateWithLifecycle()
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     val closed by viewModel.closed.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
     val format = rememberDueFormat()
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var listMenu by rememberSaveable { mutableStateOf(false) }
+    var pickRepeat by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(closed) { if (closed) onClose() }
 
@@ -80,11 +84,11 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
                 title = { Text(if (viewModel.taskId == null) "New task" else "Edit task") },
                 actions = {
                     if (viewModel.taskId != null) {
-                        IconButton(onClick = viewModel::delete) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Move to Trash", tint = JustDoItTheme.brandColors.overdue)
+                        IconButton(onClick = viewModel::delete, enabled = !busy) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Move to Trash", tint = JustDoItTheme.brandColors.overdue.copy(alpha = if (busy) 0.38f else 1f))
                         }
                     }
-                    TextButton(onClick = viewModel::save, enabled = loaded && hint == null) { Text("Save") }
+                    TextButton(onClick = viewModel::save, enabled = loaded && hint == null && !busy) { Text("Save") }
                 },
             )
         },
@@ -152,6 +156,24 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
                 }
             }
 
+            OutlinedButton(
+                onClick = { pickRepeat = true },
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Icon(AppIcons.Repeat, contentDescription = null, modifier = Modifier.padding(end = 12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(RepeatText.describe(form.repeat, form.repeatDate), style = MaterialTheme.typography.bodyLarge)
+                    if (form.repeat.repeats) {
+                        Text(
+                            "If I miss some: " + RepeatText.ifMissed(form.repeat.ifMissed).replaceFirstChar { it.lowercase() },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             val inPast = form.time?.let { form.date.atTime(it) < LocalDateTime.now() } == true
             Text(
                 text = hint ?: if (inPast) "This time has passed: the task will show as overdue" else "",
@@ -161,12 +183,23 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
         }
     }
 
-    if (pickDate) DuePickerDialogDate(initial = form.date, onPicked = { viewModel.update(form.copy(date = it)) }, onDismiss = { pickDate = false })
+    if (pickDate) DuePickerDialogDate(initial = form.date, onPicked = { if (it != form.date) viewModel.update(form.copy(date = it, anchor = null)) }, onDismiss = { pickDate = false })
     if (pickTime) {
         DuePickerDialogTime(
             initial = form.time ?: suggestedDialTime(),
             onPicked = { viewModel.update(form.copy(time = it)) },
             onDismiss = { pickTime = false },
+        )
+    }
+    if (pickRepeat) {
+        RepeatDialog(
+            initial = form.repeat,
+            due = form.repeatDate,
+            onDone = { choice ->
+                if (choice != form.repeat) viewModel.update(form.copy(repeat = choice, anchor = null))
+                pickRepeat = false
+            },
+            onDismiss = { pickRepeat = false },
         )
     }
     if (askDiscard) {

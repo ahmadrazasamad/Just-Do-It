@@ -1,0 +1,56 @@
+package com.justdoit.app
+
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Where a notification tap should take the user. */
+sealed interface AppLink {
+    /** A task's reminder: open that task's edit screen. */
+    data class OpenTask(val taskId: Long) : AppLink
+
+    /** The daily summary: show All Tasks, where Overdue is the first group. */
+    data object Overdue : AppLink
+}
+
+/**
+ * Hands a notification tap from [MainActivity] to the screens. A link stays here until the
+ * screen that handles it calls [consume], so it isn't lost while the app is still starting.
+ */
+@Singleton
+class AppLinks @Inject constructor() {
+    private val _pending = MutableStateFlow<AppLink?>(null)
+    val pending: StateFlow<AppLink?> = _pending.asStateFlow()
+
+    /** Reads the link (if any) from the intent that opened the activity. */
+    fun handle(intent: Intent?) {
+        intent ?: return
+        val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
+        _pending.value = when {
+            taskId >= 0 -> AppLink.OpenTask(taskId)
+            intent.getBooleanExtra(EXTRA_OVERDUE, false) -> AppLink.Overdue
+            else -> return
+        }
+    }
+
+    fun consume(link: AppLink) {
+        _pending.compareAndSet(link, null)
+    }
+
+    companion object {
+        private const val EXTRA_TASK_ID = "com.justdoit.app.extra.TASK_ID"
+        private const val EXTRA_OVERDUE = "com.justdoit.app.extra.OVERDUE"
+
+        fun openTask(context: Context, taskId: Long): Intent = activity(context).putExtra(EXTRA_TASK_ID, taskId)
+
+        fun overdue(context: Context): Intent = activity(context).putExtra(EXTRA_OVERDUE, true)
+
+        private fun activity(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+}

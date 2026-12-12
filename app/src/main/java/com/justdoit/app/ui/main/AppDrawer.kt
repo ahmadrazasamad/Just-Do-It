@@ -34,6 +34,7 @@ fun AppDrawer(
     state: MainUiState,
     onSelectList: (Long?) -> Unit,
     onManageLists: () -> Unit,
+    onSettings: () -> Unit,
     onComingLater: (String) -> Unit,
 ) {
     ModalDrawerSheet(Modifier.width(300.dp)) {
@@ -69,7 +70,12 @@ fun AppDrawer(
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Later("Completed", AppIcons.Checklist, "Phase 6", onComingLater)
             Later("Trash", Icons.Filled.Delete, "Phase 6", onComingLater)
-            Later("Settings", Icons.Filled.Settings, "Phase 7", onComingLater)
+            NavigationDrawerItem(
+                label = { Text("Settings") },
+                icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                selected = false,
+                onClick = onSettings,
+            )
             Spacer(Modifier.height(24.dp))
         }
     }

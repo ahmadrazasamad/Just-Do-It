@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
+import com.justdoit.app.reminders.ReminderPrompt
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
@@ -55,6 +56,7 @@ class MainViewModel @Inject constructor(
     private val repo: TaskRepository,
     private val time: TimeSource,
     private val messages: UserMessages,
+    private val reminderPrompt: ReminderPrompt,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -155,6 +157,7 @@ class MainViewModel @Inject constructor(
 
     fun quickAdd(title: String, listId: Long, date: LocalDate, dueTime: LocalTime) = launchSafely {
         repo.addTask(TaskDraft(listId = listId, title = title, dueDate = date, dueTime = dueTime))
+        reminderPrompt.taskSaved()
     }
 
     // ---- Snackbar ---------------------------------------------------------------------------

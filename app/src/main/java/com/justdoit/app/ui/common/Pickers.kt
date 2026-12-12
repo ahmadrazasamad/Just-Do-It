@@ -62,6 +62,7 @@ fun DuePickerDialogTime(
     initial: LocalTime,
     onPicked: (LocalTime) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "Due time",
 ) {
     val state = rememberTimePickerState(
         initialHour = initial.hour,
@@ -77,7 +78,7 @@ fun DuePickerDialogTime(
             }) { Text("OK") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        title = { Text("Due time") },
+        title = { Text(title) },
         text = {
             Column(
                 Modifier.fillMaxWidth().padding(top = 8.dp),

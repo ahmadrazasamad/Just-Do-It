@@ -95,9 +95,13 @@ fun QuickAddSheet(
     }
     val inPast = time?.let { date.atTime(it) < LocalDateTime.now() } == true
 
+    // A second tap on Save (or Done) before the sheet closes must not add the task twice.
+    var saved by remember { mutableStateOf(false) }
     fun save() {
+        if (saved) return
         val checked = titleCheck as? TextCheck.Valid ?: return
         val due = time ?: return
+        saved = true
         onSave(checked.text, list.id, date, due)
     }
 

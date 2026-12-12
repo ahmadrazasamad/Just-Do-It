@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,9 +56,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DueGroup
+import com.justdoit.app.ui.common.RemindersOffBanner
 import com.justdoit.app.ui.common.ShowMessages
 import com.justdoit.app.ui.common.rememberDueFormat
-import com.justdoit.app.ui.logo.LogoIcon
 import com.justdoit.app.ui.theme.JustDoItTheme
 import kotlinx.coroutines.launch
 
@@ -74,6 +73,7 @@ fun MainScreen(
     onOpenTask: (Long) -> Unit,
     onExpandQuickAdd: (QuickAddDraft) -> Unit,
     onManageLists: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -99,6 +99,7 @@ fun MainScreen(
                 state = state,
                 onSelectList = { viewModel.selectList(it); scope.launch { drawer.close() } },
                 onManageLists = { scope.launch { drawer.close() }; onManageLists() },
+                onSettings = { scope.launch { drawer.close() }; onSettings() },
                 onComingLater = { text ->
                     scope.launch { drawer.close() }
                     scope.launch { snackbar.showSnackbar(text) }
@@ -149,6 +150,7 @@ fun MainScreen(
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 ListChips(state, enabled = !selectionMode, onSelect = viewModel::selectList)
+                RemindersOffBanner()
                 if (state.loaded && state.isEmpty) {
                     EmptyState(state.selectedList)
                 } else {
@@ -259,8 +261,8 @@ private fun TaskList(
 private fun EmptyState(list: ListEntity?) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LogoIcon(Modifier.width(88.dp).alpha(0.35f), contentDescription = null)
-            Spacer(Modifier.height(20.dp))
+            FreeTimeIllustration(Modifier.widthIn(max = 260.dp).fillMaxWidth())
+            Spacer(Modifier.height(24.dp))
             Text(
                 if (list == null) "Nothing to do" else "Nothing to do in ${list.name}",
                 style = MaterialTheme.typography.titleMedium,
@@ -268,9 +270,10 @@ private fun EmptyState(list: ListEntity?) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Tap + to add a task.",
+                "Enjoy your free time, or tap + to add a task.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }

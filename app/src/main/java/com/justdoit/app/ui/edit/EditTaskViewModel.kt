@@ -7,11 +7,15 @@ import com.justdoit.app.data.DataRuleException
 import com.justdoit.app.data.NoteCheck
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
+import com.justdoit.app.reminders.ReminderPrompt
 import com.justdoit.app.data.TextCheck
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
+import com.justdoit.app.data.db.entity.IfMissed
+import com.justdoit.app.data.db.entity.RepeatType
 import com.justdoit.app.data.db.entity.TaskEntity
+import com.justdoit.app.ui.common.RepeatChoice
 import com.justdoit.app.ui.common.UserMessage
 import com.justdoit.app.ui.common.UserMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,7 +37,16 @@ data class EditForm(
     val date: LocalDate = LocalDate.now(),
     /** null until a time is picked: it's never filled in automatically. */
     val time: LocalTime? = null,
+    val repeat: RepeatChoice = RepeatChoice(),
+    /** An existing repeating task's anchor date ("the 31st"), kept while the due date stays. */
+    val anchor: LocalDate? = null,
 ) {
+    /**
+     * The date the repeat description refers to ("on the 31st"). The edit screen drops [anchor]
+     * when the date or the repeat changes, as the repository then pins the schedule to the new date.
+     */
+    val repeatDate: LocalDate get() = anchor ?: date
+
     val titleCheck: TextCheck get() = TextRules.checkTitle(title)
 
     /** Why Save is disabled, or null when it can save. */
@@ -43,6 +56,7 @@ data class EditForm(
             TextRules.checkNote(note) !is NoteCheck.Valid -> "The note is too long"
             time == null -> "Pick a time"
             listId < 0 -> "Pick a list"
+            repeat.problem != null -> "Check the repeat settings"
             else -> null
         }
 }
@@ -55,6 +69,7 @@ data class EditForm(
 class EditTaskViewModel @Inject constructor(
     private val repo: TaskRepository,
     private val messages: UserMessages,
+    private val reminderPrompt: ReminderPrompt,
     time: TimeSource,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -78,6 +93,13 @@ class EditTaskViewModel @Inject constructor(
     private val _closed = MutableStateFlow(false)
     val closed: StateFlow<Boolean> = _closed.asStateFlow()
 
+    /**
+     * True while a save or delete runs (and after it succeeds, until the screen closes). Taps on
+     * Save or Delete meanwhile are ignored, so a quick double tap can't add a task twice.
+     */
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
     private var task: TaskEntity? = null
 
     val hasChanges: Boolean get() = _form.value != initial
@@ -92,7 +114,15 @@ class EditTaskViewModel @Inject constructor(
                 }
                 task = existing
                 if (!_loaded.value) {
-                    val form = EditForm(existing.title, existing.note.orEmpty(), existing.listId, existing.dueDate, existing.dueTime)
+                    val form = EditForm(
+                        title = existing.title,
+                        note = existing.note.orEmpty(),
+                        listId = existing.listId,
+                        date = existing.dueDate,
+                        time = existing.dueTime,
+                        repeat = RepeatChoice(existing.repeatType, existing.repeatInterval, existing.repeatWeekdays, existing.repeatIfMissed),
+                        anchor = existing.repeatAnchorDate,
+                    )
                     start(form, initialForm = form)
                 }
             } else if (!_loaded.value) {
@@ -126,33 +156,31 @@ class EditTaskViewModel @Inject constructor(
 
     fun save() {
         val f = _form.value
-        if (f.hint != null) return
+        if (_busy.value || !_loaded.value || f.hint != null) return
         val draft = TaskDraft(
             listId = f.listId,
             title = f.title,
             note = f.note,
             dueDate = f.date,
             dueTime = f.time ?: return,
+            repeatType = f.repeat.type,
+            repeatInterval = f.repeat.interval,
+            repeatWeekdays = f.repeat.weekdays,
+            repeatIfMissed = f.repeat.ifMissed,
         )
+        _busy.value = true // set before launching: a second tap in the same frame sees it
         viewModelScope.launch {
             try {
                 val existing = task
                 if (existing == null) {
                     repo.addTask(draft)
                 } else {
-                    // Repeat settings get their own fields in Phase 5; keep the task's as they are.
-                    repo.updateTask(
-                        existing.id,
-                        draft.copy(
-                            repeatType = existing.repeatType,
-                            repeatInterval = existing.repeatInterval,
-                            repeatWeekdays = existing.repeatWeekdays,
-                            repeatIfMissed = existing.repeatIfMissed,
-                        ),
-                    )
+                    repo.updateTask(existing.id, draft)
                 }
+                reminderPrompt.taskSaved()
                 _closed.value = true
             } catch (e: DataRuleException) {
+                _busy.value = false // let the user fix it and try again
                 messages.post(UserMessage("Couldn't save: ${e.rule.name.lowercase().replace('_', ' ')}"))
             }
         }
@@ -161,6 +189,8 @@ class EditTaskViewModel @Inject constructor(
     /** Moves the task to Trash; the main screen offers Undo. */
     fun delete() {
         val id = taskId ?: return
+        if (_busy.value) return
+        _busy.value = true
         viewModelScope.launch {
             repo.trashTasks(listOf(id))
             messages.post(UserMessage("Moved to Trash") { repo.restoreTasks(listOf(id)) })
@@ -186,11 +216,35 @@ data class EditFormState(
     val listId: Long,
     val date: String,
     val time: String?,
+    val repeatType: String,
+    val repeatInterval: Int,
+    val repeatWeekdays: Int,
+    val repeatIfMissed: String,
+    val anchor: String?,
 ) : java.io.Serializable {
-    fun toForm() = EditForm(title, note, listId, LocalDate.parse(date), time?.let(LocalTime::parse))
+    fun toForm() = EditForm(
+        title = title,
+        note = note,
+        listId = listId,
+        date = LocalDate.parse(date),
+        time = time?.let(LocalTime::parse),
+        repeat = RepeatChoice(RepeatType.valueOf(repeatType), repeatInterval, repeatWeekdays, IfMissed.valueOf(repeatIfMissed)),
+        anchor = anchor?.let(LocalDate::parse),
+    )
 
     companion object {
-        fun of(form: EditForm) = EditFormState(form.title, form.note, form.listId, form.date.toString(), form.time?.toString())
-        private const val serialVersionUID = 1L
+        fun of(form: EditForm) = EditFormState(
+            title = form.title,
+            note = form.note,
+            listId = form.listId,
+            date = form.date.toString(),
+            time = form.time?.toString(),
+            repeatType = form.repeat.type.name,
+            repeatInterval = form.repeat.interval,
+            repeatWeekdays = form.repeat.weekdays,
+            repeatIfMissed = form.repeat.ifMissed.name,
+            anchor = form.anchor?.toString(),
+        )
+        private const val serialVersionUID = 2L
     }
 }

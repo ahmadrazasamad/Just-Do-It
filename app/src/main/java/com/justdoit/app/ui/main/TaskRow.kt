@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.justdoit.app.ui.common.AppIcons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -119,6 +120,14 @@ fun TaskRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (overdue) JustDoItTheme.brandColors.overdue else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (task.repeats) {
+                        Icon(
+                            AppIcons.Repeat,
+                            contentDescription = "Repeats",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
+                        )
+                    }
                     if (listName != null) {
                         Text(
                             text = "· $listName",
