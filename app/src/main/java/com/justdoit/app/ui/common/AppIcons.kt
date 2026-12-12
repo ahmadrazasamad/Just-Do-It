@@ -10,6 +10,24 @@ import androidx.compose.ui.unit.dp
  * icons, Apache License 2.0). 24×24 viewport, like every Material icon.
  */
 object AppIcons {
+    val RestoreFromTrash: ImageVector by lazy {
+        icon("RestoreFromTrash", "M19,4h-3.5l-1,-1h-5l-1,1H5v2h14zM6,7v12c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6zM14,14v4h-4v-4H8l4,-4 4,4h-2z")
+    }
+
+    val DeleteForever: ImageVector by lazy {
+        icon(
+            "DeleteForever",
+            "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM8.46,11.88l1.41,-1.41L12,12.59l2.12,-2.12 1.41,1.41L13.41,14l2.12,2.12 -1.41,1.41L12,15.41l-2.12,2.12 -1.41,-1.41L10.59,14l-2.13,-2.12zM15.5,4l-1,-1h-5l-1,1H5v2h14V4z",
+        )
+    }
+
+    val BrightnessMedium: ImageVector by lazy {
+        icon(
+            "BrightnessMedium",
+            "M20,15.31L23.31,12 20,8.69V4h-4.69L12,0.69 8.69,4H4v4.69L0.69,12 4,15.31V20h4.69L12,23.31 15.31,20H20v-4.69zM12,18V6c3.31,0 6,2.69 6,6s-2.69,6 -6,6z",
+        )
+    }
+
     val DragHandle: ImageVector by lazy { icon("DragHandle", "M20,9H4v2h16V9zM4,15h16v-2H4V15z") }
 
     val Schedule: ImageVector by lazy {

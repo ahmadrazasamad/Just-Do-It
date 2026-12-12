@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.automirrored.filled.List
@@ -21,8 +22,6 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.justdoit.app.ui.common.AppIcons
@@ -34,8 +33,9 @@ fun AppDrawer(
     state: MainUiState,
     onSelectList: (Long?) -> Unit,
     onManageLists: () -> Unit,
+    onCompleted: () -> Unit,
+    onTrash: () -> Unit,
     onSettings: () -> Unit,
-    onComingLater: (String) -> Unit,
 ) {
     ModalDrawerSheet(Modifier.width(300.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
@@ -68,8 +68,18 @@ fun AppDrawer(
                 onClick = onManageLists,
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Later("Completed", AppIcons.Checklist, "Phase 6", onComingLater)
-            Later("Trash", Icons.Filled.Delete, "Phase 6", onComingLater)
+            NavigationDrawerItem(
+                label = { Text("Completed") },
+                icon = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
+                selected = false,
+                onClick = onCompleted,
+            )
+            NavigationDrawerItem(
+                label = { Text("Trash") },
+                icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                selected = false,
+                onClick = onTrash,
+            )
             NavigationDrawerItem(
                 label = { Text("Settings") },
                 icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
@@ -84,17 +94,4 @@ fun AppDrawer(
 @Composable
 private fun Count(count: Int) {
     if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelLarge)
-}
-
-/** A screen that comes in a later phase: shown dimmed, says when it comes. */
-@Composable
-private fun Later(label: String, icon: ImageVector, phase: String, onClick: (String) -> Unit) {
-    NavigationDrawerItem(
-        label = { Text(label) },
-        icon = { Icon(icon, contentDescription = null) },
-        badge = { Text("Soon", style = MaterialTheme.typography.labelSmall) },
-        selected = false,
-        onClick = { onClick("$label comes in $phase") },
-        modifier = Modifier.alpha(0.5f),
-    )
 }

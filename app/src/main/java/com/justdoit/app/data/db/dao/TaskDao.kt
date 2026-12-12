@@ -1,5 +1,6 @@
 package com.justdoit.app.data.db.dao
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -92,6 +93,33 @@ interface TaskDao {
     )
     fun observeCompletedInList(listId: Long): Flow<List<TaskEntity>>
 
+    // Completed screen: pages of completed tasks (Paging 3), newest first. Without a search,
+    // one query per case so each can use its index.
+
+    @Query("SELECT * FROM tasks WHERE trashed_at IS NULL AND completed_at IS NOT NULL ORDER BY completed_at DESC, id DESC")
+    fun pageCompleted(): PagingSource<Int, TaskEntity>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE list_id = :listId AND trashed_at IS NULL AND completed_at IS NOT NULL
+        ORDER BY completed_at DESC, id DESC
+        """,
+    )
+    fun pageCompletedInList(listId: Long): PagingSource<Int, TaskEntity>
+
+    @Query(
+        """
+        SELECT tasks.* FROM tasks
+        JOIN tasks_fts ON tasks.id = tasks_fts.rowid
+        WHERE tasks_fts MATCH :match
+          AND tasks.trashed_at IS NULL AND tasks.completed_at IS NOT NULL
+          AND (:listId IS NULL OR tasks.list_id = :listId)
+        ORDER BY tasks.completed_at DESC, tasks.id DESC
+        """,
+    )
+    fun pageCompletedMatching(match: String, listId: Long?): PagingSource<Int, TaskEntity>
+
     // ---- Trash -------------------------------------------------------------------------------
 
     /** Everything in Trash, the items that expire soonest first. */
@@ -140,6 +168,30 @@ interface TaskDao {
      */
     @Query("DELETE FROM tasks WHERE trashed_at IS NOT NULL AND trashed_at < :before")
     suspend fun deleteTrashedBefore(before: Long): Int
+
+    /** Permanently deletes the given tasks, but only those in Trash. */
+    @Query("DELETE FROM tasks WHERE id IN (:ids) AND trashed_at IS NOT NULL")
+    suspend fun deleteTrashedByIds(ids: List<Long>): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) AS total, COALESCE(SUM(completed_at IS NOT NULL), 0) AS completed
+        FROM tasks WHERE id IN (:ids) AND trashed_at IS NOT NULL
+        """,
+    )
+    suspend fun countTrashedByIds(ids: List<Long>): TaskCounts
+
+    /** Permanently deletes the tasks of one Trash batch (still in Trash). */
+    @Query("DELETE FROM tasks WHERE trash_batch = :batch AND trashed_at IS NOT NULL")
+    suspend fun deleteTrashedBatch(batch: String): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) AS total, COALESCE(SUM(completed_at IS NOT NULL), 0) AS completed
+        FROM tasks WHERE trash_batch = :batch AND trashed_at IS NOT NULL
+        """,
+    )
+    suspend fun countTrashedBatch(batch: String): TaskCounts
 
     /** Used only to remove an untouched next occurrence when its predecessor is un-completed. */
     @Query("DELETE FROM tasks WHERE id = :id AND completed_at IS NULL AND trashed_at IS NULL AND updated_at = created_at")

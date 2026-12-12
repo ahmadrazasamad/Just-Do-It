@@ -12,12 +12,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.AppLink
 import com.justdoit.app.AppLinks
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.justdoit.app.ui.completed.CompletedScreen
 import com.justdoit.app.ui.edit.EditTaskScreen
 import com.justdoit.app.ui.edit.EditTaskViewModel
 import com.justdoit.app.ui.lists.ManageListsScreen
@@ -25,14 +27,23 @@ import com.justdoit.app.ui.main.MainScreen
 import com.justdoit.app.ui.main.MainViewModel
 import com.justdoit.app.ui.main.QuickAddDraft
 import com.justdoit.app.ui.settings.BatteryHelpScreen
+import com.justdoit.app.ui.search.SearchScreen
 import com.justdoit.app.ui.settings.SettingsScreen
+import com.justdoit.app.ui.trash.TrashScreen
 
-/** The app's screens. The back stack is saved, so it survives Android killing the app. */
+/**
+ * The app's screens. The back stack is saved, so it survives Android killing the app.
+ * Closing a screen pops it only while it's still on top ([closeIfOnTop]), so a quick double tap
+ * can't close two screens.
+ */
 private object Routes {
     const val MAIN = "main"
     const val LISTS = "lists"
     const val SETTINGS = "settings"
     const val BATTERY = "settings/battery"
+    const val COMPLETED = "completed"
+    const val TRASH = "trash"
+    const val SEARCH = "search"
     const val TASK = "task?" +
         "${EditTaskViewModel.ARG_TASK_ID}={${EditTaskViewModel.ARG_TASK_ID}}&" +
         "${EditTaskViewModel.ARG_LIST_ID}={${EditTaskViewModel.ARG_LIST_ID}}&" +
@@ -95,6 +106,9 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 onExpandQuickAdd = { navController.navigate(Routes.newTask(it)) },
                 onManageLists = { navController.navigate(Routes.LISTS) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
+                onCompleted = { navController.navigate(Routes.COMPLETED) },
+                onTrash = { navController.navigate(Routes.TRASH) },
+                onSearch = { navController.navigate(Routes.SEARCH) },
             )
         }
         composable(
@@ -106,18 +120,37 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 navArgument(EditTaskViewModel.ARG_DATE) { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument(EditTaskViewModel.ARG_TIME) { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
-        ) {
-            EditTaskScreen(viewModel = hiltViewModel(), onClose = { navController.popBackStack(Routes.MAIN, inclusive = false) })
+        ) { entry ->
+            // Closing goes back to where the task was opened from (main screen, Completed or Search).
+            EditTaskScreen(viewModel = hiltViewModel(), onClose = { navController.closeIfOnTop(entry) })
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 viewModel = hiltViewModel(),
                 onBack = { navController.popBackStack(Routes.MAIN, inclusive = false) },
                 onBatteryHelp = { navController.navigate(Routes.BATTERY) },
+                onTrash = { navController.navigate(Routes.TRASH) },
             )
         }
-        composable(Routes.BATTERY) {
-            BatteryHelpScreen(onBack = { navController.popBackStack() })
+        composable(Routes.COMPLETED) { entry ->
+            CompletedScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.closeIfOnTop(entry) },
+                onOpenTask = { navController.navigate(Routes.editTask(it)) },
+            )
+        }
+        composable(Routes.TRASH) { entry ->
+            TrashScreen(viewModel = hiltViewModel(), onBack = { navController.closeIfOnTop(entry) })
+        }
+        composable(Routes.SEARCH) { entry ->
+            SearchScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.closeIfOnTop(entry) },
+                onOpenTask = { navController.navigate(Routes.editTask(it)) },
+            )
+        }
+        composable(Routes.BATTERY) { entry ->
+            BatteryHelpScreen(onBack = { navController.closeIfOnTop(entry) })
         }
         composable(Routes.LISTS) {
             ManageListsScreen(viewModel = hiltViewModel(), onBack = { navController.popBackStack(Routes.MAIN, inclusive = false) })
@@ -126,3 +159,8 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
 }
 
 private fun <T> motion() = tween<T>(durationMillis = 300, easing = FastOutSlowInEasing)
+
+/** Pops [entry] only if it's the screen on top, so a second tap or a late call does nothing. */
+private fun NavHostController.closeIfOnTop(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
+}

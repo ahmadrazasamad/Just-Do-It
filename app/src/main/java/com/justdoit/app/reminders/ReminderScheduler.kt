@@ -16,7 +16,7 @@ import javax.inject.Singleton
 
 /**
  * Keeps Android's alarms in step with the tasks: one exact alarm per upcoming reminder (the
- * soonest [ReminderPlan.MAX_ALARMS]), plus one for the daily overdue summary.
+ * soonest [ReminderPlan.MAX_ALARMS]), plus one for the daily summary.
  *
  * [sync] is safe to call any number of times: after every change to the tasks, after a reboot,
  * a time or time-zone change, an app update, and whenever an alarm fires. It only reads tasks,

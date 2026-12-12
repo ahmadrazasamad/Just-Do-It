@@ -214,6 +214,10 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.datastore.preferences)
+    implementation(libs.room.paging)
+    implementation(libs.paging.runtime)
+    implementation(libs.paging.compose)
+    implementation(libs.work.runtime)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

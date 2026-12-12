@@ -63,7 +63,7 @@ fun ReminderPromptHost(viewModel: RemindersViewModel = hiltViewModel()) {
         text = {
             Text(
                 "JUST DO IT sends a notification at each task's due time, and once a day a " +
-                    "summary of overdue tasks. Android will ask you to allow notifications.",
+                    "summary of what's due today and anything overdue. Android will ask you to allow notifications.",
             )
         },
         confirmButton = {

@@ -20,7 +20,7 @@ import javax.inject.Inject
  * - a task's alarm fired: show its notification (if the task still reminds at that moment);
  * - Done: complete the task (a repeating task gets its next occurrence);
  * - Snooze: remind again in 10 minutes;
- * - the daily summary alarm: one notification listing the overdue tasks.
+ * - the daily summary alarm: one notification listing overdue tasks and the rest of today's.
  * Not exported: only the app's own alarms and notifications can send these.
  */
 @AndroidEntryPoint
@@ -71,7 +71,7 @@ class ReminderReceiver : InjectedReceiver() {
                 repo.snoozeTask(taskId, time.nowMillis() + TimeUnit.MINUTES.toMillis(ReminderNotifications.SNOOZE_MINUTES))
             }
             ACTION_SUMMARY -> {
-                if (settings.summaryNow().enabled) notifications.showSummary(repo.overdueTasks().map { it.title })
+                if (settings.summaryNow().enabled) notifications.showSummary(repo.dailySummary())
             }
         }
     }

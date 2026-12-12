@@ -46,8 +46,11 @@ class ReminderPlanTest {
 
     @Test
     fun summaryText() {
-        assertEquals("1 overdue task", ReminderPlan.summaryTitle(1))
-        assertEquals("3 overdue tasks", ReminderPlan.summaryTitle(3))
+        assertEquals("1 overdue task", ReminderPlan.summaryTitle(1, 0))
+        assertEquals("3 overdue tasks", ReminderPlan.summaryTitle(3, 0))
+        assertEquals("1 task today", ReminderPlan.summaryTitle(0, 1))
+        assertEquals("4 tasks today", ReminderPlan.summaryTitle(0, 4))
+        assertEquals("5 tasks today · 2 overdue", ReminderPlan.summaryTitle(2, 3))
         assertEquals("A, B", ReminderPlan.summaryText(listOf("A", "B")))
         assertEquals("A, B, C", ReminderPlan.summaryText(listOf("A", "B", "C")))
         assertEquals("A, B, C, …", ReminderPlan.summaryText(listOf("A", "B", "C", "D")))

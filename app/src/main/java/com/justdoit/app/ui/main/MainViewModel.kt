@@ -7,6 +7,7 @@ import com.justdoit.app.data.DataRuleException
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.reminders.ReminderPrompt
+import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
@@ -57,6 +58,7 @@ class MainViewModel @Inject constructor(
     private val time: TimeSource,
     private val messages: UserMessages,
     private val reminderPrompt: ReminderPrompt,
+    private val trashNotice: TrashNotice,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -131,7 +133,7 @@ class MainViewModel @Inject constructor(
         launchSafely {
             repo.trashTasks(ids)
             val text = if (ids.size == 1) "Moved to Trash" else "Moved ${ids.size} tasks to Trash"
-            messages.post(UserMessage(text) { repo.restoreTasks(ids) })
+            messages.post(UserMessage(trashNotice.moved(text)) { repo.restoreTasks(ids) })
         }
     }
 

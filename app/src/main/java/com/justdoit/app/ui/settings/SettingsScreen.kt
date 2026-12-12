@@ -1,6 +1,19 @@
 package com.justdoit.app.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import com.justdoit.app.data.TaskRepository
+import com.justdoit.app.data.settings.ThemeChoice
+import com.justdoit.app.data.settings.ThemeSetting
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -54,9 +67,21 @@ import java.time.LocalTime
 import javax.inject.Inject
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(val settings: SettingsStore) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    val settings: SettingsStore,
+    private val themeSetting: ThemeSetting,
+) : ViewModel() {
     val summary: StateFlow<SummarySettings> =
         settings.summary.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SummarySettings())
+    val theme: StateFlow<ThemeChoice> = themeSetting.choice
+    val trashAutoEmpty: StateFlow<Boolean> =
+        settings.trashAutoEmpty.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setTheme(choice: ThemeChoice) = themeSetting.set(choice)
+
+    fun setTrashAutoEmpty(enabled: Boolean) {
+        viewModelScope.launch { settings.setTrashAutoEmpty(enabled) }
+    }
 
     fun setSummaryEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setSummaryEnabled(enabled) }
@@ -67,11 +92,15 @@ class SettingsViewModel @Inject constructor(val settings: SettingsStore) : ViewM
     }
 }
 
-/** Settings. Phase 5 has the Reminders section; Phase 7 adds the rest. */
+/** Settings: Appearance, Reminders and Trash so far; Phase 7 adds the rest. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHelp: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHelp: () -> Unit, onTrash: () -> Unit) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val trashAutoEmpty by viewModel.trashAutoEmpty.collectAsStateWithLifecycle()
+    var pickTheme by rememberSaveable { mutableStateOf(false) }
+    var pickAutoEmpty by rememberSaveable { mutableStateOf(false) }
     val access = rememberNotificationAccess(viewModel.settings)
     val unrestricted = rememberBatteryUnrestricted()
     val format = rememberDueFormat()
@@ -92,12 +121,14 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Text(
-                "Reminders",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
-            )
+            SectionTitle("Appearance")
+            ListItem(
+                onClick = { pickTheme = true },
+                leadingContent = { Icon(AppIcons.BrightnessMedium, contentDescription = null) },
+                supportingContent = { Text(theme.label) },
+            ) { Text("Theme") }
+
+            SectionTitle("Reminders")
 
             ListItem(
                 onClick = { if (access.enabled) openNotificationSettings(context) else access.turnOn() },
@@ -121,9 +152,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                     toggleableState = ToggleableState(summary.enabled)
                 },
                 leadingContent = { Icon(AppIcons.Schedule, contentDescription = null) },
-                supportingContent = { Text("One notification a day listing your overdue tasks (none when nothing is overdue)") },
+                supportingContent = { Text("One notification a day with what's due today and anything overdue (none when there's nothing)") },
                 trailingContent = { Switch(checked = summary.enabled, onCheckedChange = null) },
-            ) { Text("Daily overdue summary") }
+            ) { Text("Daily summary") }
 
             ListItem(
                 onClick = { pickTime = true },
@@ -143,7 +174,41 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                     }
                 },
             ) { Text("Battery usage") }
+
+            SectionTitle("Trash")
+            ListItem(
+                onClick = onTrash,
+                leadingContent = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                supportingContent = { Text("Restore deleted tasks and lists, or delete them for good") },
+            ) { Text("Open Trash") }
+            ListItem(
+                onClick = { pickAutoEmpty = true },
+                leadingContent = { Icon(AppIcons.DeleteForever, contentDescription = null) },
+                supportingContent = { Text(autoEmptyLabel(trashAutoEmpty)) },
+            ) { Text("Empty Trash automatically") }
+            Spacer(Modifier.size(24.dp))
         }
+    }
+
+    if (pickTheme) {
+        ChoiceDialog(
+            title = "Theme",
+            options = ThemeChoice.entries.map { it to it.label },
+            selected = theme,
+            onPick = { viewModel.setTheme(it); pickTheme = false },
+            onDismiss = { pickTheme = false },
+        )
+    }
+
+    if (pickAutoEmpty) {
+        ChoiceDialog(
+            title = "Empty Trash automatically",
+            options = listOf(true to autoEmptyLabel(true), false to autoEmptyLabel(false)),
+            selected = trashAutoEmpty,
+            onPick = { viewModel.setTrashAutoEmpty(it); pickAutoEmpty = false },
+            onDismiss = { pickAutoEmpty = false },
+            note = "Only items in Trash are ever deleted automatically. Active and completed tasks are never touched.",
+        )
     }
 
     if (pickTime) {
@@ -154,4 +219,59 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
             title = "Summary time",
         )
     }
+}
+
+private fun autoEmptyLabel(enabled: Boolean): String =
+    if (enabled) "After ${TaskRepository.TRASH_KEEP_DAYS} days" else "Never"
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
+/** A dialog with radio buttons; picking one closes it. */
+@Composable
+private fun <T> ChoiceDialog(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onPick: (T) -> Unit,
+    onDismiss: () -> Unit,
+    note: String? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                options.forEach { (value, label) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = value == selected, onClick = { onPick(value) }, role = Role.RadioButton),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == selected, onClick = null)
+                        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+                if (note != null) {
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

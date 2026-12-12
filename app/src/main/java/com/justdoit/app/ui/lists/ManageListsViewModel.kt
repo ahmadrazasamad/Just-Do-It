@@ -9,6 +9,7 @@ import com.justdoit.app.data.TextCheck
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.db.dao.TaskCounts
 import com.justdoit.app.data.db.entity.ListEntity
+import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.ui.common.UserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -32,7 +33,13 @@ data class ListsUiState(
 data class PendingDelete(val list: ListEntity, val counts: TaskCounts)
 
 @HiltViewModel
-class ManageListsViewModel @Inject constructor(private val repo: TaskRepository) : ViewModel() {
+class ManageListsViewModel @Inject constructor(
+    private val repo: TaskRepository,
+    private val trashNotice: TrashNotice,
+) : ViewModel() {
+
+    /** Whether Trash empties itself after 30 days (for the delete confirmation). */
+    val trashAutoEmpty: StateFlow<Boolean> = trashNotice.autoEmpty.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     val state: StateFlow<ListsUiState> = combine(repo.observeLists(), repo.observeActiveCounts(), ::ListsUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListsUiState())
@@ -98,7 +105,7 @@ class ManageListsViewModel @Inject constructor(private val repo: TaskRepository)
         _pendingDelete.value = null
         launchSafely {
             val batch = repo.trashList(pending.list.id)
-            _messages.send(UserMessage("${pending.list.name} moved to Trash") { repo.restoreTrashBatch(batch) })
+            _messages.send(UserMessage(trashNotice.moved("${pending.list.name} moved to Trash")) { repo.restoreTrashBatch(batch) })
         }
     }
 

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +75,9 @@ fun MainScreen(
     onExpandQuickAdd: (QuickAddDraft) -> Unit,
     onManageLists: () -> Unit,
     onSettings: () -> Unit,
+    onCompleted: () -> Unit,
+    onTrash: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -99,11 +103,9 @@ fun MainScreen(
                 state = state,
                 onSelectList = { viewModel.selectList(it); scope.launch { drawer.close() } },
                 onManageLists = { scope.launch { drawer.close() }; onManageLists() },
+                onCompleted = { scope.launch { drawer.close() }; onCompleted() },
+                onTrash = { scope.launch { drawer.close() }; onTrash() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
-                onComingLater = { text ->
-                    scope.launch { drawer.close() }
-                    scope.launch { snackbar.showSnackbar(text) }
-                },
             )
         },
     ) {
@@ -133,6 +135,9 @@ fun MainScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { heading() },
                             )
+                        },
+                        actions = {
+                            IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Search") }
                         },
                     )
                 }

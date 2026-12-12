@@ -52,6 +52,7 @@ class DueFormat(private val is24Hour: Boolean, private val locale: Locale) {
     private val time12 = DateTimeFormatter.ofPattern("h:mm a", locale)
     private val dateThisYear = DateTimeFormatter.ofPattern("EEE d MMM", locale)
     private val dateOtherYear = DateTimeFormatter.ofPattern("EEE d MMM yyyy", locale)
+    private val fullDate = DateTimeFormatter.ofPattern("EEE d MMM yyyy", locale)
 
     fun time(time: LocalTime): String = (if (is24Hour) time24 else time12).format(time)
 
@@ -62,6 +63,24 @@ class DueFormat(private val is24Hour: Boolean, private val locale: Locale) {
         today.minusDays(1) -> "Yesterday"
         else -> (if (date.year == today.year) dateThisYear else dateOtherYear).format(date)
     }
+
+    /** Always with the year: "Sat 31 Jan 2026". */
+    fun fullDate(date: LocalDate): String = fullDate.format(date)
+
+    /**
+     * Under a completed task. Done on its due day: both times, "Due 2:00 pm · done 3:15 pm".
+     * Done on another day (late or early): both dates, "Due Sat 31 Jan · done Fri 11 Dec", with
+     * the years when they differ: "Due Thu 31 Dec 2026 · done Fri 1 Jan 2027".
+     */
+    fun doneText(dueDate: LocalDate, dueTime: LocalTime, done: LocalDateTime): String =
+        if (done.toLocalDate() == dueDate) {
+            "Due ${time(dueTime)} · done ${time(done.toLocalTime())}"
+        } else {
+            // The year only when the two dates are in different years, so the line fits.
+            val sameYear = dueDate.year == done.year
+            fun day(date: LocalDate) = if (sameYear) date.format(dateThisYear) else fullDate(date)
+            "Due ${day(dueDate)} · done ${day(done.toLocalDate())}"
+        }
 
     /** The due text under a task in its group: just the time for Today/Tomorrow, else date and time. */
     fun dueText(group: DueGroup, date: LocalDate, time: LocalTime, today: LocalDate): String = when (group) {

@@ -9,6 +9,7 @@ import com.justdoit.app.data.db.entity.RepeatType
 import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.reminders.ReminderNotifications
 import com.justdoit.app.reminders.ReminderPrompt
+import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.ui.common.RepeatChoice
 import com.justdoit.app.data.db.DbTestBase
 import com.justdoit.app.ui.common.UserMessages
@@ -42,8 +43,9 @@ class EditTaskViewModelTest : DbTestBase() {
 
     private fun viewModel(args: Map<String, Any?>): EditTaskViewModel {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val prompt = ReminderPrompt(SettingsStore(context), ReminderNotifications(context))
-        return EditTaskViewModel(repo, UserMessages(), prompt, time, SavedStateHandle(args))
+        val settings = SettingsStore(context)
+        val prompt = ReminderPrompt(settings, ReminderNotifications(context))
+        return EditTaskViewModel(repo, UserMessages(), prompt, TrashNotice(settings), time, SavedStateHandle(args))
     }
 
     private suspend fun activeTitles(): List<String> = repo.observeActive().first().map { it.title }

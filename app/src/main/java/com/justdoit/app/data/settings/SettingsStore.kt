@@ -16,7 +16,7 @@ import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The daily overdue summary: one notification a day listing overdue tasks. */
+/** The daily summary: one notification a day listing overdue tasks and the rest of today's. */
 data class SummarySettings(
     val enabled: Boolean = true,
     val time: LocalTime = LocalTime.of(9, 0),
@@ -25,8 +25,8 @@ data class SummarySettings(
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /**
- * App settings (DataStore). Phase 5 holds the reminder settings; Phase 7 adds the rest of the
- * Settings screen here.
+ * App settings (DataStore): reminders and Trash. Phase 7 adds the rest of the Settings screen
+ * here. (The theme is in [ThemeSetting]: it must be read before the first frame.)
  */
 @Singleton
 class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
@@ -51,6 +51,18 @@ class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
         store.edit { it[SUMMARY_MINUTE] = time.hour * 60 + time.minute }
     }
 
+    /**
+     * "Empty Trash automatically": true = after 30 days (the default), false = never.
+     * Only Trash is ever emptied; active and completed tasks are never touched.
+     */
+    val trashAutoEmpty: Flow<Boolean> = store.data.map { it[TRASH_AUTO_EMPTY] ?: true }.distinctUntilChanged()
+
+    suspend fun trashAutoEmptyNow(): Boolean = trashAutoEmpty.first()
+
+    suspend fun setTrashAutoEmpty(enabled: Boolean) {
+        store.edit { it[TRASH_AUTO_EMPTY] = enabled }
+    }
+
     /** True once the app has explained reminders and asked for the notification permission. */
     val notificationPromptShown: Flow<Boolean> = store.data.map { it[PROMPT_SHOWN] ?: false }.distinctUntilChanged()
 
@@ -70,6 +82,7 @@ class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
         val SUMMARY_MINUTE = intPreferencesKey("summary_minute_of_day")
         val PROMPT_SHOWN = booleanPreferencesKey("notification_prompt_shown")
         val PERMISSION_REQUESTS = intPreferencesKey("notification_permission_requests")
+        val TRASH_AUTO_EMPTY = booleanPreferencesKey("trash_auto_empty")
         const val DEFAULT_SUMMARY_MINUTE = 9 * 60
     }
 }

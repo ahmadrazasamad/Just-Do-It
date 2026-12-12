@@ -1,11 +1,14 @@
 package com.justdoit.app
 
 import android.app.Application
+import androidx.work.Configuration
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.data.settings.ThemeSetting
 import com.justdoit.app.reminders.ApplicationScope
 import com.justdoit.app.reminders.ReminderNotifications
 import com.justdoit.app.reminders.ReminderScheduler
+import com.justdoit.app.trash.TrashCleanupWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -15,20 +18,31 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** The application class. Hilt builds the app-wide dependency graph from here. */
+/**
+ * The application class. Hilt builds the app-wide dependency graph from here. It also gives
+ * WorkManager its configuration, so WorkManager starts when first used (the default start-up
+ * provider is removed in the manifest).
+ */
 @HiltAndroidApp
-class JustDoItApp : Application() {
+class JustDoItApp : Application(), Configuration.Provider {
 
     @Inject lateinit var repo: TaskRepository
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var notifications: ReminderNotifications
+    @Inject lateinit var theme: ThemeSetting
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
+
+    override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
 
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        // The Light/Dark choice, before any screen opens.
+        theme.applySaved()
         notifications.createChannels()
+        // Trash items older than 30 days are removed once a day (unless set to Never).
+        TrashCleanupWorker.schedule(this)
         // Whenever lists, tasks or the summary settings change (and once at start), bring the
         // alarms in step. The change counter is raised by the database itself on every change.
         scope.launch {

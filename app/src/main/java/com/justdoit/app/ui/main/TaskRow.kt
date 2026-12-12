@@ -3,19 +3,14 @@ package com.justdoit.app.ui.main
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.justdoit.app.ui.common.AppIcons
@@ -30,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
@@ -38,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.ui.common.RingCheckbox
+import com.justdoit.app.ui.common.SelectionMark
 import com.justdoit.app.ui.theme.JustDoItTheme
 import kotlinx.coroutines.delay
 
@@ -145,27 +140,6 @@ fun TaskRow(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-/** In selection mode the circle becomes a filled blue dot with a check when selected. */
-@Composable
-private fun SelectionMark(selected: Boolean) {
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(24.dp)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    CircleShape,
-                )
-                .semantics { contentDescription = if (selected) "Selected" else "Not selected" },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
             }
         }
     }

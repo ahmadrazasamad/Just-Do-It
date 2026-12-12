@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.justdoit.app.AppLinks
 import com.justdoit.app.R
+import com.justdoit.app.data.DailySummary
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.ui.common.DueFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -43,8 +44,8 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
             },
         )
         system.createNotificationChannel(
-            NotificationChannel(CHANNEL_SUMMARY, "Daily overdue summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Once a day, the tasks that are overdue"
+            NotificationChannel(CHANNEL_SUMMARY, "Daily summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Once a day, what's due today and anything overdue"
             },
         )
     }
@@ -76,17 +77,25 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
 
     fun cancelTask(taskId: Long) = manager.cancel(TAG_TASK, notificationId(taskId))
 
-    /** One notification listing the overdue tasks; removed when nothing is overdue. */
-    fun showSummary(titles: List<String>) {
-        if (titles.isEmpty()) {
+    /**
+     * One notification listing the overdue tasks, then the rest of today's; removed when there's
+     * nothing overdue and nothing due today.
+     */
+    fun showSummary(summary: DailySummary) {
+        if (summary.isEmpty) {
             cancelSummary()
             return
         }
         if (!enabled()) return
-        val title = ReminderPlan.summaryTitle(titles.size)
+        val format = DueFormat(DateFormat.is24HourFormat(context), Locale.getDefault())
+        val tasks = summary.overdue + summary.dueToday
+        val titles = tasks.map { it.title }
+        val lines = summary.overdue.map { "${it.title} · overdue" } +
+            summary.dueToday.map { "${it.title} · ${format.time(it.dueTime)}" }
+        val title = ReminderPlan.summaryTitle(summary.overdue.size, summary.dueToday.size)
         val inbox = NotificationCompat.InboxStyle().setBigContentTitle(title)
-        titles.take(6).forEach { inbox.addLine(it) }
-        if (titles.size > 6) inbox.setSummaryText("+${titles.size - 6} more")
+        lines.take(6).forEach { inbox.addLine(it) }
+        if (lines.size > 6) inbox.setSummaryText("+${lines.size - 6} more")
         val notification = NotificationCompat.Builder(context, CHANNEL_SUMMARY)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.brand_coral))

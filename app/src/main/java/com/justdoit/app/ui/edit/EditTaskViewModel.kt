@@ -8,6 +8,7 @@ import com.justdoit.app.data.NoteCheck
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.reminders.ReminderPrompt
+import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.data.TextCheck
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
@@ -70,6 +71,7 @@ class EditTaskViewModel @Inject constructor(
     private val repo: TaskRepository,
     private val messages: UserMessages,
     private val reminderPrompt: ReminderPrompt,
+    private val trashNotice: TrashNotice,
     time: TimeSource,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -193,7 +195,7 @@ class EditTaskViewModel @Inject constructor(
         _busy.value = true
         viewModelScope.launch {
             repo.trashTasks(listOf(id))
-            messages.post(UserMessage("Moved to Trash") { repo.restoreTasks(listOf(id)) })
+            messages.post(UserMessage(trashNotice.moved("Moved to Trash")) { repo.restoreTasks(listOf(id)) })
             _closed.value = true
         }
     }

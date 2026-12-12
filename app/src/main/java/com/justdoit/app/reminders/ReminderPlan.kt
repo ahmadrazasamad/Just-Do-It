@@ -36,8 +36,18 @@ object ReminderPlan {
         return next.toInstant().toEpochMilli()
     }
 
-    /** The summary notification's title: "1 overdue task" / "3 overdue tasks". */
-    fun summaryTitle(count: Int): String = if (count == 1) "1 overdue task" else "$count overdue tasks"
+    /**
+     * The summary notification's title. Overdue tasks count among today's:
+     * "5 tasks today · 2 overdue", or "3 overdue tasks" / "4 tasks today" when there's one kind.
+     */
+    fun summaryTitle(overdue: Int, dueToday: Int): String {
+        fun tasks(n: Int) = if (n == 1) "1 task" else "$n tasks"
+        return when {
+            dueToday == 0 -> if (overdue == 1) "1 overdue task" else "$overdue overdue tasks"
+            overdue == 0 -> "${tasks(dueToday)} today"
+            else -> "${tasks(overdue + dueToday)} today · $overdue overdue"
+        }
+    }
 
     /** The summary's one-line text: the first few titles, then "…" if there are more. */
     fun summaryText(titles: List<String>, maxTitles: Int = 3): String {

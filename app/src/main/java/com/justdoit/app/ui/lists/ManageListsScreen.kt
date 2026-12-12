@@ -69,6 +69,7 @@ import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.ShowMessages
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
+import com.justdoit.app.trash.TrashTexts
 import com.justdoit.app.ui.theme.JustDoItTheme
 
 /** Lists: add, rename, reorder (drag the handle), make default, delete. */
@@ -138,6 +139,7 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
             onDismiss = { renamingId = null },
         )
     }
+    val trashAutoEmpty by viewModel.trashAutoEmpty.collectAsStateWithLifecycle()
     pendingDelete?.let { pending ->
         val active = pending.counts.active
         val completed = pending.counts.completed
@@ -151,7 +153,7 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
                     } else {
                         "Moves $active active and $completed completed ${if (pending.counts.total == 1) "task" else "tasks"} " +
                             "to Trash, together with the list. You can restore them all from Trash with \"Restore list\"."
-                    },
+                    } + TrashTexts.afterDays(trashAutoEmpty),
                 )
             },
             confirmButton = {

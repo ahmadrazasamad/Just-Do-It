@@ -8,6 +8,7 @@ import com.justdoit.app.data.settings.SettingsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -84,13 +85,28 @@ class ReminderSchedulerTest : DbTestBase() {
     }
 
     @Test
-    fun overdueSummaryListsOnlyOverdueActiveTasks() = runBlocking {
+    fun dailySummaryListsOverdueThenTheRestOfToday() = runBlocking {
+        // It's Fri 11 Dec, 10:00.
+        repo.addTask(draft(title = "Evening call", date = "2026-12-11", time = "18:00"))
         repo.addTask(draft(title = "Upload digital asset", date = "2026-12-05", time = "20:00"))
         repo.addTask(draft(title = "Pay internet bill", date = "2026-12-11", time = "09:00"))
-        repo.addTask(draft(title = "Due later", date = "2026-12-11", time = "18:00"))
+        repo.addTask(draft(title = "Lunch", date = "2026-12-11", time = "13:00"))
+        repo.addTask(draft(title = "Tomorrow", date = "2026-12-12", time = "08:00"))
         val done = repo.addTask(draft(title = "Already done", date = "2026-12-10", time = "09:00"))
+        val doneToday = repo.addTask(draft(title = "Done today", date = "2026-12-11", time = "15:00"))
         repo.completeTask(done.id)
+        repo.completeTask(doneToday.id)
+        val trashed = repo.addTask(draft(title = "Trashed", date = "2026-12-11", time = "16:00"))
+        repo.trashTasks(listOf(trashed.id))
 
-        assertEquals(listOf("Upload digital asset", "Pay internet bill"), repo.overdueTasks().map { it.title })
+        val summary = repo.dailySummary()
+        assertEquals(listOf("Upload digital asset", "Pay internet bill"), summary.overdue.map { it.title })
+        assertEquals(listOf("Lunch", "Evening call"), summary.dueToday.map { it.title })
+    }
+
+    @Test
+    fun dailySummaryIsEmptyWithNothingOverdueOrDueToday() = runBlocking {
+        repo.addTask(draft(title = "Tomorrow", date = "2026-12-12", time = "08:00"))
+        assertTrue(repo.dailySummary().isEmpty)
     }
 }

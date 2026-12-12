@@ -1,5 +1,6 @@
 package com.justdoit.app.data
 
+import androidx.paging.PagingSource
 import androidx.room.withTransaction
 import com.justdoit.app.data.db.JustDoItDatabase
 import com.justdoit.app.data.db.dao.TaskCounts
@@ -38,6 +39,11 @@ data class PurgeCounts(val tasks: Int, val completedTasks: Int, val lists: Int)
 
 /** When a task's reminder should fire. */
 data class ReminderSlot(val taskId: Long, val triggerAtMillis: Long)
+
+/** What the daily summary lists: overdue tasks, then the others due later today. */
+data class DailySummary(val overdue: List<TaskEntity>, val dueToday: List<TaskEntity>) {
+    val isEmpty: Boolean get() = overdue.isEmpty() && dueToday.isEmpty()
+}
 
 /**
  * Every change to lists and tasks goes through here. It applies the rules (text, names, default
@@ -94,6 +100,19 @@ class TaskRepository @Inject constructor(
     }
 
     /**
+     * The Completed screen, a page at a time: newest first, optionally one list and a search
+     * (start of words, like Search).
+     */
+    fun pageCompleted(listId: Long?, text: String): PagingSource<Int, TaskEntity> {
+        val match = SearchQuery.toMatch(text)
+        return when {
+            match != null -> tasks.pageCompletedMatching(match, listId)
+            listId == null -> tasks.pageCompleted()
+            else -> tasks.pageCompletedInList(listId)
+        }
+    }
+
+    /**
      * The reminders to schedule (after a reboot, a time or time-zone change, an app update).
      * Only reads: rescheduling never changes a task, so `updated_at` stays as it was.
      */
@@ -113,12 +132,19 @@ class TaskRepository @Inject constructor(
     /** When a task reminds: at its due time, or when its snooze ends if that's later. */
     fun reminderAt(task: TaskEntity): Long = maxOf(dueMillis(task), task.snoozedUntil ?: Long.MIN_VALUE)
 
-    /** Active tasks whose due date and time have passed, oldest first (for the daily summary). */
-    suspend fun overdueTasks(): List<TaskEntity> {
+    /** Active tasks whose due date and time have passed, oldest first. */
+    suspend fun overdueTasks(): List<TaskEntity> = dailySummary().overdue
+
+    /**
+     * The daily summary's tasks: the overdue ones (oldest first), then the rest of today's
+     * (by time). Only active tasks.
+     */
+    suspend fun dailySummary(): DailySummary {
         val now = time.nowMillis()
-        return tasks.getActive()
-            .filter { dueMillis(it) < now }
-            .sortedWith(compareBy({ it.dueDate }, { it.dueTime }))
+        val today = time.today()
+        val active = tasks.getActive().sortedWith(compareBy({ it.dueDate }, { it.dueTime }))
+        val (overdue, notYet) = active.partition { dueMillis(it) < now }
+        return DailySummary(overdue = overdue, dueToday = notYet.filter { it.dueDate == today })
     }
 
     // =========================================================================================
@@ -377,6 +403,31 @@ class TaskRepository @Inject constructor(
         PurgeCounts(deletedTasks, counts.completed, deletedLists)
     }
 
+    /**
+     * "Delete forever" on chosen items in Trash. Only tasks that are in Trash are removed; any
+     * other id is ignored. A deleted list stays (as an empty group) until Trash is emptied.
+     */
+    suspend fun deleteTasksForever(taskIds: List<Long>): PurgeCounts = db.withTransaction {
+        var deleted = 0
+        var completed = 0
+        taskIds.distinct().chunked(MAX_IDS_PER_QUERY).forEach { chunk ->
+            completed += tasks.countTrashedByIds(chunk).completed
+            deleted += tasks.deleteTrashedByIds(chunk)
+        }
+        PurgeCounts(deleted, completed, 0)
+    }
+
+    /**
+     * "Delete forever" on a deleted list's group in Trash: the tasks trashed with it, then the
+     * list itself, unless a task trashed separately still points to it.
+     */
+    suspend fun deleteBatchForever(batch: String): PurgeCounts = db.withTransaction {
+        val counts = tasks.countTrashedBatch(batch)
+        val deletedTasks = tasks.deleteTrashedBatch(batch)
+        val deletedLists = lists.deleteTrashedBatchWithoutTasks(batch)
+        PurgeCounts(deletedTasks, counts.completed, deletedLists)
+    }
+
     /** "Empty Trash now": everything in Trash. */
     suspend fun emptyTrash(): PurgeCounts = deleteTrashedBefore(Long.MAX_VALUE)
 
@@ -468,5 +519,7 @@ class TaskRepository @Inject constructor(
         /** Items stay in Trash this long before the automatic emptying removes them. */
         const val TRASH_KEEP_DAYS = 30L
         const val MAX_REPEAT_INTERVAL = 999
+        /** SQLite allows at most 999 values in one `IN (…)`; stay well below. */
+        private const val MAX_IDS_PER_QUERY = 500
     }
 }

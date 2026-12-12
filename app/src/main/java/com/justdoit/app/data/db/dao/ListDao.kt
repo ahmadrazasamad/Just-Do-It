@@ -65,6 +65,17 @@ interface ListDao {
     )
     suspend fun deleteTrashedWithoutTasks(before: Long): Int
 
+    /** Permanently removes the lists of one Trash batch, once no task points to them. */
+    @Query(
+        """
+        DELETE FROM lists
+        WHERE trash_batch = :batch AND trashed_at IS NOT NULL
+          AND is_default = 0
+          AND NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.list_id = lists.id)
+        """,
+    )
+    suspend fun deleteTrashedBatchWithoutTasks(batch: String): Int
+
     @Query(
         """
         SELECT COUNT(*) FROM lists
