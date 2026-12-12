@@ -41,7 +41,7 @@ enum class IfMissed {
     ],
     indices = [
         Index(value = ["uid"], unique = true),
-        // Main screen (All tasks) and reminders: active tasks by due date and time.
+        // Main screen (All Tasks) and reminders: active tasks by due date and time.
         Index(value = ["trashed_at", "completed_at", "due_date", "due_time"]),
         // Main screen for one list.
         Index(value = ["list_id", "trashed_at", "completed_at", "due_date", "due_time"]),

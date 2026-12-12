@@ -14,6 +14,12 @@ data class TaskCounts(val total: Int, val completed: Int) {
     val active: Int get() = total - completed
 }
 
+/** Active tasks in one list (for the counts in the drawer). */
+data class ListTaskCount(
+    @androidx.room.ColumnInfo(name = "list_id") val listId: Long,
+    val count: Int,
+)
+
 /**
  * Database access for tasks. Rules (repeat, Trash batches, validation) live in the repository.
  * Each query is written so that one of the indexes on [TaskEntity] serves it.
@@ -58,6 +64,9 @@ interface TaskDao {
         """,
     )
     fun observeActiveInList(listId: Long): Flow<List<TaskEntity>>
+
+    @Query("SELECT list_id, COUNT(*) AS count FROM tasks WHERE trashed_at IS NULL AND completed_at IS NULL GROUP BY list_id")
+    fun observeActiveCounts(): Flow<List<ListTaskCount>>
 
     /** Every active task (for scheduling reminders). Reading only: it never changes a task. */
     @Query("SELECT * FROM tasks WHERE trashed_at IS NULL AND completed_at IS NULL ORDER BY due_date, due_time, id")

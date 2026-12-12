@@ -8,6 +8,7 @@ import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.RepeatType
 import com.justdoit.app.data.db.entity.TaskEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -65,6 +66,10 @@ class TaskRepository @Inject constructor(
     fun observeCompleted(listId: Long? = null): Flow<List<TaskEntity>> =
         if (listId == null) tasks.observeCompleted() else tasks.observeCompletedInList(listId)
     fun observeTrash(): Flow<List<TaskEntity>> = tasks.observeTrash()
+
+    /** Active tasks per list id. */
+    fun observeActiveCounts(): Flow<Map<Long, Int>> =
+        tasks.observeActiveCounts().map { rows -> rows.associate { it.listId to it.count } }
     fun observeChangeCounter(): Flow<Long> = stats.observeChangeCounter()
     fun observeTaskCount(): Flow<Int> = stats.observeTaskCount()
 
@@ -241,6 +246,19 @@ class TaskRepository @Inject constructor(
         val task = taskNotInTrash(taskId)
         listInUse(listId)
         task.copy(listId = listId, updatedAt = time.nowMillis()).also { tasks.update(it) }
+    }
+
+    /**
+     * Moves several tasks to [listId] in one go. Returns each moved task's previous list, so
+     * Undo can put them back.
+     */
+    suspend fun moveTasks(taskIds: List<Long>, listId: Long): Map<Long, Long> = db.withTransaction {
+        listInUse(listId)
+        val now = time.nowMillis()
+        tasks.getByIds(taskIds).filter { !it.isTrashed && it.listId != listId }.associate { task ->
+            tasks.update(task.copy(listId = listId, updatedAt = now))
+            task.id to task.listId
+        }
     }
 
     /** "Snooze" on the notification (user action). */

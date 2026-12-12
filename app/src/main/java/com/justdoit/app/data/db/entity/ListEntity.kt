@@ -28,7 +28,7 @@ data class ListEntity(
     val name: String,
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int,
-    /** Exactly one list is the default (quick add from "All tasks" goes there). */
+    /** Exactly one list is the default (quick add from "All Tasks" goes there). */
     @ColumnInfo(name = "is_default")
     val isDefault: Boolean,
     @ColumnInfo(name = "created_at")
