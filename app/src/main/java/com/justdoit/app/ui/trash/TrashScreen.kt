@@ -1,6 +1,26 @@
 package com.justdoit.app.ui.trash
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.stateDescription
+import com.justdoit.app.ui.common.DueFormat
+import com.justdoit.app.ui.common.RepeatChoice
+import com.justdoit.app.ui.common.RepeatText
+import com.justdoit.app.ui.common.rememberDueFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,8 +80,9 @@ private sealed interface Confirm {
 }
 
 /**
- * Trash. Tap an item for Restore / Delete forever; long press to select several. A deleted
- * list is a group with "Restore list". Items that expire soonest come first.
+ * Trash. Tap a task to open it in place (details, Delete forever, Restore); long press to
+ * select several. A deleted list is a group with "Restore list"; its tasks work the same way.
+ * Items that expire soonest come first.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -184,20 +202,40 @@ private fun TrashList(
     onDeleteList: (TrashEntry.ListGroup) -> Unit,
 ) {
     val selectionMode = selection.isNotEmpty()
+    val format = rememberDueFormat()
     // Which deleted lists show their tasks (closed at first: a list can hold hundreds).
-    var open by remember { mutableStateOf(emptySet<Long>()) }
+    var open by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    // The one task showing its details and buttons (tap again or tap another to close it).
+    var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Selecting several (long press) closes the open task: the top bar has the buttons then.
+    LaunchedEffect(selectionMode) { if (selectionMode) expanded = null }
+
+    @Composable
+    fun TaskItem(task: TaskEntity, countdown: String?, inList: Boolean, modifier: Modifier) {
+        TrashTaskRow(
+            task = task,
+            listName = if (inList) null else state.listNames[task.listId],
+            countdown = countdown,
+            details = TaskDetails(task, format, state.today, state.zone),
+            expanded = task.id == expanded,
+            selectionMode = selectionMode,
+            selected = task.id in selection,
+            onToggleSelect = { onToggleSelect(task.id) },
+            onToggleExpand = { expanded = if (expanded == task.id) null else task.id },
+            onRestore = { expanded = null; onRestore(task) },
+            onDeleteForever = { onDeleteForever(task) },
+            modifier = modifier,
+        )
+    }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
         state.entries.forEach { entry ->
             when (entry) {
                 is TrashEntry.Single -> item(key = "task-${entry.task.id}") {
-                    TrashTaskRow(
+                    TaskItem(
                         task = entry.task,
                         countdown = TrashTexts.countdown(entry.trashedAt, state.today, state.zone, state.autoEmpty),
-                        selectionMode = selectionMode,
-                        selected = entry.task.id in selection,
-                        onToggleSelect = { onToggleSelect(entry.task.id) },
-                        onRestore = { onRestore(entry.task) },
-                        onDeleteForever = { onDeleteForever(entry.task) },
+                        inList = false,
                         modifier = Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
@@ -215,15 +253,13 @@ private fun TrashList(
                         )
                     }
                     if (isOpen) {
+                        // The list's own tasks: each can be opened (Restore / Delete forever) or
+                        // long-pressed to select several, like any task in Trash.
                         items(entry.tasks, key = { "grouped-${it.id}" }) { task ->
-                            TrashTaskRow(
+                            TaskItem(
                                 task = task,
                                 countdown = null,
-                                selectionMode = selectionMode,
-                                selected = task.id in selection,
-                                onToggleSelect = { onToggleSelect(task.id) },
-                                onRestore = { onRestore(task) },
-                                onDeleteForever = { onDeleteForever(task) },
+                                inList = true,
                                 modifier = Modifier.animateItem().padding(start = 40.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
                             )
                         }
@@ -234,51 +270,98 @@ private fun TrashList(
     }
 }
 
-/** A task in Trash. Tap: Restore / Delete forever. */
+/** The lines an opened task shows: its list and due date, then repeat and note. */
+private data class TaskDetails(val due: String, val repeat: String?, val note: String?) {
+    companion object {
+        operator fun invoke(task: TaskEntity, format: DueFormat, today: LocalDate, zone: ZoneId): TaskDetails {
+            val done = task.completedAt?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone) }
+            val choice = RepeatChoice(task.repeatType, task.repeatInterval, task.repeatWeekdays, task.repeatIfMissed)
+            return TaskDetails(
+                due = if (done != null) {
+                    format.doneText(task.dueDate, task.dueTime, done)
+                } else {
+                    "Due ${format.date(task.dueDate, today)}, ${format.time(task.dueTime)}"
+                },
+                repeat = if (choice.repeats) RepeatText.describe(choice, task.dueDate) else null,
+                note = task.note?.takeIf { it.isNotBlank() },
+            )
+        }
+    }
+}
+
+/**
+ * A task in Trash: a circle (or a ticked circle if it was completed) and its title. Tap opens
+ * it in place with its details and Delete forever / Restore; long press selects.
+ */
 @Composable
 private fun TrashTaskRow(
     task: TaskEntity,
+    listName: String?,
     countdown: String?,
+    details: TaskDetails,
+    expanded: Boolean,
     selectionMode: Boolean,
     selected: Boolean,
     onToggleSelect: () -> Unit,
+    onToggleExpand: () -> Unit,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Box(modifier) {
-        TaskCard(
-            selectionMode = selectionMode,
-            selected = selected,
-            onClick = { if (selectionMode) onToggleSelect() else menu = true },
-            onClickLabel = "Restore or delete forever",
-            onLongClick = onToggleSelect,
-            leading = {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    TaskCard(
+        selectionMode = selectionMode,
+        selected = selected,
+        onClick = { if (selectionMode) onToggleSelect() else onToggleExpand() },
+        onClickLabel = if (expanded) "Close" else "Show details, restore or delete forever",
+        onLongClick = onToggleSelect,
+        modifier = modifier.semantics { if (!selectionMode) stateDescription = if (expanded) "Open" else "Closed" },
+        leading = {
+            // Open, the card is tall: the circle stays next to the title instead of the middle.
+            Box(
+                Modifier.size(48.dp).align(if (expanded && !selectionMode) Alignment.Top else Alignment.CenterVertically),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (task.isCompleted) {
+                    Icon(AppIcons.TaskDone, contentDescription = "Completed", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                } else {
+                    Icon(AppIcons.TaskOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
                 }
-            },
-        ) {
-            Text(task.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (task.isCompleted) {
-                Text("Completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            if (countdown != null) {
-                Text(countdown, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                task.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = if (expanded) 4 else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!selectionMode) {
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp).size(20.dp),
+                )
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
-                text = { Text("Restore") },
-                leadingIcon = { Icon(AppIcons.RestoreFromTrash, contentDescription = null) },
-                onClick = { menu = false; onRestore() },
-            )
-            DropdownMenuItem(
-                text = { Text("Delete forever", color = JustDoItTheme.brandColors.overdue) },
-                leadingIcon = { Icon(AppIcons.DeleteForever, contentDescription = null, tint = JustDoItTheme.brandColors.overdue) },
-                onClick = { menu = false; onDeleteForever() },
-            )
+        if (countdown != null) {
+            Text(countdown, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        AnimatedVisibility(visible = expanded && !selectionMode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val small = MaterialTheme.typography.bodySmall
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(Modifier.size(2.dp))
+                Text(listOfNotNull(listName, details.due).joinToString(" · "), style = small, color = muted)
+                details.repeat?.let { Text("Repeats: $it", style = small, color = muted) }
+                details.note?.let { Text(it, style = small, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDeleteForever) { Text("Delete forever", color = JustDoItTheme.brandColors.overdue) }
+                    TextButton(onClick = onRestore) { Text("Restore") }
+                }
+            }
         }
     }
 }
@@ -302,9 +385,19 @@ private fun ListGroupCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                // A list: the same icon as in the drawer, on a tile, so it stands apart from the task circles.
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "List", modifier = Modifier.size(22.dp))
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(group.list.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(

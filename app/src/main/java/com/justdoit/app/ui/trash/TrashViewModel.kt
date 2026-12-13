@@ -48,6 +48,8 @@ data class TrashUiState(
     val entries: List<TrashEntry> = emptyList(),
     val trashedLists: Int = 0,
     val autoEmpty: Boolean = true,
+    /** Every list's name by id (in use or in Trash), to say which list a task was in. */
+    val listNames: Map<Long, String> = emptyMap(),
     val today: LocalDate = LocalDate.now(),
     val zone: ZoneId = ZoneId.systemDefault(),
 ) {
@@ -78,9 +80,10 @@ class TrashViewModel @Inject constructor(
     val state: StateFlow<TrashUiState> = combine(
         repo.observeTrash(),
         repo.observeTrashedLists(),
+        repo.observeLists(),
         settings.trashAutoEmpty,
         today,
-    ) { tasks, lists, autoEmpty, today ->
+    ) { tasks, lists, liveLists, autoEmpty, today ->
         val groups = lists.filter { it.trashBatch != null }.associateBy { it.trashBatch }
         val (grouped, singles) = tasks.partition { it.trashBatch in groups.keys }
         val tasksByBatch = grouped.groupBy { it.trashBatch }
@@ -91,6 +94,7 @@ class TrashViewModel @Inject constructor(
             entries = entries.sortedBy { it.trashedAt },
             trashedLists = lists.size,
             autoEmpty = autoEmpty,
+            listNames = (liveLists + lists).associate { it.id to it.name },
             today = today,
             zone = time.zone(),
         )
