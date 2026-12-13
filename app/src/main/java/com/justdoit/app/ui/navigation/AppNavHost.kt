@@ -28,6 +28,7 @@ import com.justdoit.app.ui.main.MainViewModel
 import com.justdoit.app.ui.main.QuickAddDraft
 import com.justdoit.app.ui.settings.BatteryHelpScreen
 import com.justdoit.app.ui.search.SearchScreen
+import com.justdoit.app.ui.settings.BackupViewModel
 import com.justdoit.app.ui.settings.SettingsScreen
 import com.justdoit.app.ui.trash.TrashScreen
 
@@ -73,6 +74,11 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 links.consume(l)
             }
             AppLink.Overdue -> navController.popBackStack(Routes.MAIN, inclusive = false)
+            // Settings shares the backup, then marks the link handled.
+            AppLink.ShareBackup -> navController.navigate(Routes.SETTINGS) {
+                popUpTo(Routes.MAIN)
+                launchSingleTop = true
+            }
             null -> Unit
         }
     }
@@ -125,8 +131,17 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
             EditTaskScreen(viewModel = hiltViewModel(), onClose = { navController.closeIfOnTop(entry) })
         }
         composable(Routes.SETTINGS) {
+            val backup: BackupViewModel = hiltViewModel()
+            // The monthly backup reminder's tap: open the share sheet for the latest backup.
+            LaunchedEffect(link) {
+                if (link == AppLink.ShareBackup) {
+                    backup.share()
+                    links.consume(AppLink.ShareBackup)
+                }
+            }
             SettingsScreen(
                 viewModel = hiltViewModel(),
+                backup = backup,
                 onBack = { navController.popBackStack(Routes.MAIN, inclusive = false) },
                 onBatteryHelp = { navController.navigate(Routes.BATTERY) },
                 onTrash = { navController.navigate(Routes.TRASH) },

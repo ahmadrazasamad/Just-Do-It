@@ -7,6 +7,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
+import android.content.ActivityNotFoundException
+import android.content.Context
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.justdoit.app.data.db.entity.ListEntity
+import com.justdoit.app.speech.VoiceCheck
+import com.justdoit.app.speech.VoiceInfo
+import com.justdoit.app.ui.logo.FullLogo
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
@@ -68,9 +84,39 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     val settings: SettingsStore,
     private val themeSetting: ThemeSetting,
+    private val repo: TaskRepository,
 ) : ViewModel() {
+    val lists: StateFlow<List<ListEntity>> =
+        repo.observeLists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val readAloud: StateFlow<Boolean> =
+        settings.readAloud.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    private val _voice = MutableStateFlow<VoiceInfo?>(null)
+
+    /** What the phone's voices can read (null while checking). */
+    val voice: StateFlow<VoiceInfo?> = _voice.asStateFlow()
+
+    init {
+        viewModelScope.launch { _voice.value = VoiceCheck.check(context) }
+    }
+
+    fun setReadAloud(enabled: Boolean) {
+        viewModelScope.launch { settings.setReadAloud(enabled) }
+    }
+
+    fun setDefaultList(listId: Long) {
+        viewModelScope.launch { repo.setDefaultList(listId) }
+    }
+
+    val versionName: String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    } catch (_: Exception) {
+        ""
+    }
+
     val summary: StateFlow<SummarySettings> =
         settings.summary.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SummarySettings())
     val theme: StateFlow<ThemeChoice> = themeSetting.choice
@@ -92,11 +138,34 @@ class SettingsViewModel @Inject constructor(
     }
 }
 
-/** Settings: Appearance, Reminders and Trash so far; Phase 7 adds the rest. */
+/** Settings: appearance, lists, reminders, backup, Trash and About. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHelp: () -> Unit, onTrash: () -> Unit) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    backup: BackupViewModel,
+    onBack: () -> Unit,
+    onBatteryHelp: () -> Unit,
+    onTrash: () -> Unit,
+) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val lists by viewModel.lists.collectAsStateWithLifecycle()
+    val readAloud by viewModel.readAloud.collectAsStateWithLifecycle()
+    val voice by viewModel.voice.collectAsStateWithLifecycle()
+    var pickDefault by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(backup) { backup.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
+    LaunchedEffect(backup) {
+        backup.launch.collect { intent ->
+            try {
+                context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                snackbar.showSnackbar("No app on this phone can receive the file")
+            }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { backup.refresh() }
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val trashAutoEmpty by viewModel.trashAutoEmpty.collectAsStateWithLifecycle()
     var pickTheme by rememberSaveable { mutableStateOf(false) }
@@ -104,7 +173,6 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
     val access = rememberNotificationAccess(viewModel.settings)
     val unrestricted = rememberBatteryUnrestricted()
     val format = rememberDueFormat()
-    val context = LocalContext.current
     var pickTime by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -114,6 +182,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                 title = { Text("Settings") },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -127,6 +196,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                 leadingContent = { Icon(AppIcons.BrightnessMedium, contentDescription = null) },
                 supportingContent = { Text(theme.label) },
             ) { Text("Theme") }
+
+            SectionTitle("Lists")
+            ListItem(
+                onClick = { pickDefault = true },
+                leadingContent = { Icon(Icons.Filled.Star, contentDescription = null) },
+                supportingContent = { Text(lists.firstOrNull { it.isDefault }?.name.orEmpty() + " · tasks you quick-add from All Tasks go here") },
+            ) { Text("Default list") }
 
             SectionTitle("Reminders")
 
@@ -143,6 +219,34 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                     }
                 },
             ) { Text("Notifications") }
+
+            ListItem(
+                onClick = { viewModel.setReadAloud(!readAloud) },
+                modifier = Modifier.semantics {
+                    role = Role.Switch
+                    toggleableState = ToggleableState(readAloud)
+                },
+                leadingContent = { Icon(AppIcons.RecordVoiceOver, contentDescription = null) },
+                supportingContent = {
+                    Column {
+                        Text("Each reminder is also spoken (\"Reminder: Turn off geyser\"), and the daily summary with a word of encouragement. Never over other sound, and not on silent, vibrate or Do Not Disturb.")
+                        if (readAloud) {
+                            when (voice) {
+                                VoiceInfo.NO_URDU -> Text(
+                                    "Your phone has no Urdu voice, so a reminder with an Urdu title says \"You have a reminder\" instead of the title.",
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                VoiceInfo.NO_ENGINE -> Text(
+                                    "Your phone has no text-to-speech voice, so nothing can be read aloud. Install one (e.g. Speech Services by Google).",
+                                    color = JustDoItTheme.brandColors.overdue,
+                                )
+                                VoiceInfo.ALL_GOOD, null -> Unit
+                            }
+                        }
+                    }
+                },
+                trailingContent = { Switch(checked = readAloud, onCheckedChange = null) },
+            ) { Text("Read reminders aloud") }
 
             // A plain clickable row: the "checked" ListItem would also tint the whole row while on.
             ListItem(
@@ -175,6 +279,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                 },
             ) { Text("Battery usage") }
 
+            BackupSection(backup, format)
+
             SectionTitle("Trash")
             ListItem(
                 onClick = onTrash,
@@ -186,8 +292,28 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onBatteryHe
                 leadingContent = { Icon(AppIcons.DeleteForever, contentDescription = null) },
                 supportingContent = { Text(autoEmptyLabel(trashAutoEmpty)) },
             ) { Text("Empty Trash automatically") }
+
+            SectionTitle("About")
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FullLogo(Modifier.fillMaxWidth(0.55f))
+                Spacer(Modifier.size(12.dp))
+                Text("Version ${viewModel.versionName}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.size(24.dp))
         }
+    }
+
+    if (pickDefault && lists.isNotEmpty()) {
+        ChoiceDialog(
+            title = "Default list",
+            options = lists.map { it.id to it.name },
+            selected = lists.firstOrNull { it.isDefault }?.id ?: -1L,
+            onPick = { viewModel.setDefaultList(it); pickDefault = false },
+            onDismiss = { pickDefault = false },
+        )
     }
 
     if (pickTheme) {
@@ -225,7 +351,7 @@ private fun autoEmptyLabel(enabled: Boolean): String =
     if (enabled) "After ${TaskRepository.TRASH_KEEP_DAYS} days" else "Never"
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,

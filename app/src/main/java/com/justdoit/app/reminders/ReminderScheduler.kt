@@ -73,8 +73,8 @@ class ReminderScheduler @Inject constructor(
             alarms.cancel(intent)
             notifications.cancelSummary()
         }
-        // An old summary goes away once nothing is overdue any more.
-        if (repo.overdueTasks().isEmpty()) notifications.cancelSummary()
+        // An old summary goes away once nothing is overdue or due today any more.
+        if (repo.dailySummary().isEmpty) notifications.cancelSummary()
     }
 
     private fun setExact(atMillis: Long, intent: PendingIntent) {

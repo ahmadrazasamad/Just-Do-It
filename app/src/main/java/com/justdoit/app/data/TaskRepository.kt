@@ -478,7 +478,7 @@ class TaskRepository @Inject constructor(
     }
 
     /** "Work", or "Work (2)", "Work (3)"… if taken; shortened to stay within the name limit. */
-    private suspend fun freeName(name: String, exceptId: Long): String {
+    internal suspend fun freeName(name: String, exceptId: Long): String {
         if (isNameFree(name, exceptId)) return name
         var n = 2
         while (true) {
@@ -490,7 +490,7 @@ class TaskRepository @Inject constructor(
         }
     }
 
-    private suspend fun restoreListRow(list: ListEntity, now: Long) {
+    internal suspend fun restoreListRow(list: ListEntity, now: Long) {
         if (!list.isTrashed) return
         val name = freeName(list.name, exceptId = list.id)
         lists.update(list.copy(name = name, trashedAt = null, trashBatch = null, updatedAt = now))

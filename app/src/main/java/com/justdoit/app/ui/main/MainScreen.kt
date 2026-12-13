@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DueGroup
+import com.justdoit.app.ui.common.BackupFolderBanner
 import com.justdoit.app.ui.common.RemindersOffBanner
 import com.justdoit.app.ui.common.ShowMessages
 import com.justdoit.app.ui.common.rememberDueFormat
@@ -156,6 +157,7 @@ fun MainScreen(
             Column(Modifier.fillMaxSize().padding(padding)) {
                 ListChips(state, enabled = !selectionMode, onSelect = viewModel::selectList)
                 RemindersOffBanner()
+                BackupFolderBanner(onFix = onSettings)
                 if (state.loaded && state.isEmpty) {
                     EmptyState(state.selectedList)
                 } else {

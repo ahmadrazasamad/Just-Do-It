@@ -2,6 +2,9 @@ package com.justdoit.app
 
 import android.app.Application
 import androidx.work.Configuration
+import com.justdoit.app.backup.BackupManager
+import com.justdoit.app.backup.BackupNotifications
+import com.justdoit.app.backup.BackupWorker
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.data.settings.ThemeSetting
@@ -31,6 +34,8 @@ class JustDoItApp : Application(), Configuration.Provider {
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var notifications: ReminderNotifications
     @Inject lateinit var theme: ThemeSetting
+    @Inject lateinit var backup: BackupManager
+    @Inject lateinit var backupNotifications: BackupNotifications
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
@@ -43,6 +48,10 @@ class JustDoItApp : Application(), Configuration.Provider {
         notifications.createChannels()
         // Trash items older than 30 days are removed once a day (unless set to Never).
         TrashCleanupWorker.schedule(this)
+        // The daily backup into the chosen folder (skipped when nothing changed).
+        backupNotifications.createChannel()
+        BackupWorker.schedule(this)
+        scope.launch { backup.checkFolder() }
         // Whenever lists, tasks or the summary settings change (and once at start), bring the
         // alarms in step. The change counter is raised by the database itself on every change.
         scope.launch {

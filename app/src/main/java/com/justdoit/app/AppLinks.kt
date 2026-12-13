@@ -15,6 +15,9 @@ sealed interface AppLink {
 
     /** The daily summary: show All Tasks, where Overdue is the first group. */
     data object Overdue : AppLink
+
+    /** The monthly backup reminder: open the share sheet for the latest backup. */
+    data object ShareBackup : AppLink
 }
 
 /**
@@ -33,6 +36,7 @@ class AppLinks @Inject constructor() {
         _pending.value = when {
             taskId >= 0 -> AppLink.OpenTask(taskId)
             intent.getBooleanExtra(EXTRA_OVERDUE, false) -> AppLink.Overdue
+            intent.getBooleanExtra(EXTRA_SHARE_BACKUP, false) -> AppLink.ShareBackup
             else -> return
         }
     }
@@ -44,10 +48,13 @@ class AppLinks @Inject constructor() {
     companion object {
         private const val EXTRA_TASK_ID = "com.justdoit.app.extra.TASK_ID"
         private const val EXTRA_OVERDUE = "com.justdoit.app.extra.OVERDUE"
+        private const val EXTRA_SHARE_BACKUP = "com.justdoit.app.extra.SHARE_BACKUP"
 
         fun openTask(context: Context, taskId: Long): Intent = activity(context).putExtra(EXTRA_TASK_ID, taskId)
 
         fun overdue(context: Context): Intent = activity(context).putExtra(EXTRA_OVERDUE, true)
+
+        fun shareBackup(context: Context): Intent = activity(context).putExtra(EXTRA_SHARE_BACKUP, true)
 
         private fun activity(context: Context): Intent =
             Intent(context, MainActivity::class.java)

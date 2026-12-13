@@ -50,9 +50,9 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
         )
     }
 
-    /** The reminder for one task, with Done and Snooze. */
-    fun showTask(task: TaskEntity, listName: String?) {
-        if (!enabled()) return
+    /** The reminder for one task, with Done and Snooze. Returns whether it was shown. */
+    fun showTask(task: TaskEntity, listName: String?): Boolean {
+        if (!enabled()) return false
         val format = DueFormat(DateFormat.is24HourFormat(context), Locale.getDefault())
         val today = LocalDate.now()
         val due = if (task.dueDate == today) format.time(task.dueTime) else "${format.date(task.dueDate, today)}, ${format.time(task.dueTime)}"
@@ -72,7 +72,7 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
             .addAction(0, "Done", receiverIntent(ReminderReceiver.ACTION_DONE, task.id))
             .addAction(0, "Snooze ${SNOOZE_MINUTES} min", receiverIntent(ReminderReceiver.ACTION_SNOOZE, task.id))
             .build()
-        post(TAG_TASK, id, notification)
+        return post(TAG_TASK, id, notification)
     }
 
     fun cancelTask(taskId: Long) = manager.cancel(TAG_TASK, notificationId(taskId))
@@ -81,12 +81,12 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
      * One notification listing the overdue tasks, then the rest of today's; removed when there's
      * nothing overdue and nothing due today.
      */
-    fun showSummary(summary: DailySummary) {
+    fun showSummary(summary: DailySummary): Boolean {
         if (summary.isEmpty) {
             cancelSummary()
-            return
+            return false
         }
-        if (!enabled()) return
+        if (!enabled()) return false
         val format = DueFormat(DateFormat.is24HourFormat(context), Locale.getDefault())
         val tasks = summary.overdue + summary.dueToday
         val titles = tasks.map { it.title }
@@ -106,7 +106,7 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
             .setAutoCancel(true)
             .setContentIntent(activityIntent(SUMMARY_ID, AppLinks.overdue(context)))
             .build()
-        post(TAG_SUMMARY, SUMMARY_ID, notification)
+        return post(TAG_SUMMARY, SUMMARY_ID, notification)
     }
 
     fun cancelSummary() = manager.cancel(TAG_SUMMARY, SUMMARY_ID)
@@ -117,11 +117,13 @@ class ReminderNotifications @Inject constructor(@ApplicationContext private val 
             .filter { it.tag == TAG_TASK }
             .mapNotNull { it.notification.extras.getLong(EXTRA_TASK_ID, -1L).takeIf { id -> id >= 0 } }
 
-    private fun post(tag: String, id: Int, notification: android.app.Notification) {
+    private fun post(tag: String, id: Int, notification: android.app.Notification): Boolean {
         // enabled() checked the permission; the call can still fail if it's revoked this instant.
-        try {
+        return try {
             manager.notify(tag, id, notification)
+            true
         } catch (_: SecurityException) {
+            false
         }
     }
 

@@ -34,6 +34,14 @@ interface TaskDao {
     @Update(onConflict = OnConflictStrategy.ABORT)
     suspend fun update(task: TaskEntity)
 
+    /** Every task (active, completed and in Trash), for backups. */
+    @Query("SELECT * FROM tasks ORDER BY id")
+    suspend fun getAll(): List<TaskEntity>
+
+    /** Replace import only, after its safety backup: removes every task. */
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAllForReplace(): Int
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 

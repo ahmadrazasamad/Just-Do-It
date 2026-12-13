@@ -9,6 +9,8 @@ import com.justdoit.app.data.DataRuleException
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.speech.SpeechItem
+import com.justdoit.app.speech.SpeechRequests
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -31,6 +33,7 @@ class ReminderReceiver : InjectedReceiver() {
     @Inject lateinit var notifications: ReminderNotifications
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var time: TimeSource
+    @Inject lateinit var speech: SpeechRequests
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -59,7 +62,8 @@ class ReminderReceiver : InjectedReceiver() {
                 val fired = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
                 if (ReminderPlan.stillDue(current, fired, time.nowMillis())) {
                     val listName = repo.getLists().firstOrNull { it.id == task.listId }?.name
-                    notifications.showTask(task, listName)
+                    // "Read reminders aloud": spoken after the notification, if the rules allow.
+                    if (notifications.showTask(task, listName)) speech.request(SpeechItem.Task(task.id, time.nowMillis()))
                 }
             }
             ACTION_DONE -> {
@@ -71,7 +75,9 @@ class ReminderReceiver : InjectedReceiver() {
                 repo.snoozeTask(taskId, time.nowMillis() + TimeUnit.MINUTES.toMillis(ReminderNotifications.SNOOZE_MINUTES))
             }
             ACTION_SUMMARY -> {
-                if (settings.summaryNow().enabled) notifications.showSummary(repo.dailySummary())
+                if (settings.summaryNow().enabled && notifications.showSummary(repo.dailySummary())) {
+                    speech.request(SpeechItem.Summary(time.nowMillis()))
+                }
             }
         }
     }

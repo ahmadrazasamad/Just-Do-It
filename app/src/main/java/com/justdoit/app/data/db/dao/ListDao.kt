@@ -26,6 +26,24 @@ interface ListDao {
     @Query("SELECT * FROM lists ORDER BY id")
     suspend fun getAll(): List<ListEntity>
 
+    /** Lists in Trash that still have a task that isn't (Merge import brings these back). */
+    @Query(
+        """
+        SELECT * FROM lists
+        WHERE trashed_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM tasks WHERE tasks.list_id = lists.id AND tasks.trashed_at IS NULL)
+        """,
+    )
+    suspend fun trashedWithLiveTasks(): List<ListEntity>
+
+    /** Replace import only, after its safety backup and after removing every task. */
+    @Query("UPDATE lists SET is_default = 0")
+    suspend fun clearDefaultForReplace()
+
+    /** Replace import only (the default flag is cleared first: the default list can't be deleted). */
+    @Query("DELETE FROM lists")
+    suspend fun deleteAllForReplace(): Int
+
     @Query("SELECT * FROM lists WHERE id = :id")
     suspend fun getById(id: Long): ListEntity?
 
