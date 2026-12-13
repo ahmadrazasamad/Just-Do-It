@@ -12,6 +12,7 @@ import com.justdoit.app.reminders.ApplicationScope
 import com.justdoit.app.reminders.ReminderNotifications
 import com.justdoit.app.reminders.ReminderScheduler
 import com.justdoit.app.trash.TrashCleanupWorker
+import com.justdoit.app.widget.WidgetRefresh
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -59,5 +60,12 @@ class JustDoItApp : Application(), Configuration.Provider {
                 .debounce(300)
                 .collectLatest { scheduler.sync() }
         }
+        // The home-screen widget follows the tasks and the Light/Dark choice.
+        scope.launch {
+            combine(repo.observeChangeCounter(), theme.choice) { _, _ -> }
+                .debounce(500)
+                .collectLatest { WidgetRefresh.now(this@JustDoItApp) }
+        }
+        scope.launch { WidgetRefresh.publishPreview(this@JustDoItApp) }
     }
 }

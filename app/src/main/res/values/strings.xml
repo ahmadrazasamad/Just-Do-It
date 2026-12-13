@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">JUST DO IT</string>
+    <string name="widget_name">All Tasks</string>
+    <string name="widget_description">Your tasks at a glance, by due date and time</string>
 </resources>

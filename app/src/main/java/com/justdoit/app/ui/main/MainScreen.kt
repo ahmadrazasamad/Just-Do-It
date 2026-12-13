@@ -79,6 +79,8 @@ fun MainScreen(
     onCompleted: () -> Unit,
     onTrash: () -> Unit,
     onSearch: () -> Unit,
+    openQuickAdd: Boolean = false,
+    onQuickAddOpened: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -87,6 +89,13 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var quickAdd by rememberSaveable { mutableStateOf(false) }
+    // The widget's "+" opens the quick-add sheet as soon as the screen is ready.
+    LaunchedEffect(openQuickAdd) {
+        if (openQuickAdd) {
+            quickAdd = true
+            onQuickAddOpened()
+        }
+    }
     var moveDialog by rememberSaveable { mutableStateOf(false) }
 
     ShowMessages(viewModel.userMessages, snackbar, viewModel::undo)

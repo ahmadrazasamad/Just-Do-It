@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -136,12 +137,18 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit) {
             )
             if (state.loaded && state.isEmpty) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Trash is empty",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CleanTrashIllustration(Modifier.widthIn(max = 260.dp).fillMaxWidth())
+                        Spacer(Modifier.size(24.dp))
+                        Text("Trash is empty", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            "Tasks and lists you delete wait here, so you can get them back.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             } else {
                 TrashList(
@@ -203,7 +210,7 @@ private fun TrashList(
 ) {
     val selectionMode = selection.isNotEmpty()
     val format = rememberDueFormat()
-    // Which deleted lists show their tasks (closed at first: a list can hold hundreds).
+    // Which deleted list shows its tasks (at most one; closed at first: a list can hold hundreds).
     var open by rememberSaveable { mutableStateOf(emptySet<Long>()) }
     // The one task showing its details and buttons (tap again or tap another to close it).
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -211,7 +218,8 @@ private fun TrashList(
     LaunchedEffect(selectionMode) { if (selectionMode) expanded = null }
 
     @Composable
-    fun TaskItem(task: TaskEntity, countdown: String?, inList: Boolean, modifier: Modifier) {
+    fun TaskItem(task: TaskEntity, countdown: String?, group: Long?, modifier: Modifier) {
+        val inList = group != null
         TrashTaskRow(
             task = task,
             listName = if (inList) null else state.listNames[task.listId],
@@ -221,7 +229,11 @@ private fun TrashList(
             selectionMode = selectionMode,
             selected = task.id in selection,
             onToggleSelect = { onToggleSelect(task.id) },
-            onToggleExpand = { expanded = if (expanded == task.id) null else task.id },
+            onToggleExpand = {
+                expanded = if (expanded == task.id) null else task.id
+                // Only the opened task's own list stays open: other lists hide their tasks.
+                open = if (group != null && group in open) setOf(group) else emptySet()
+            },
             onRestore = { expanded = null; onRestore(task) },
             onDeleteForever = { onDeleteForever(task) },
             modifier = modifier,
@@ -235,7 +247,7 @@ private fun TrashList(
                     TaskItem(
                         task = entry.task,
                         countdown = TrashTexts.countdown(entry.trashedAt, state.today, state.zone, state.autoEmpty),
-                        inList = false,
+                        group = null,
                         modifier = Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
@@ -246,7 +258,16 @@ private fun TrashList(
                             group = entry,
                             countdown = TrashTexts.countdown(entry.trashedAt, state.today, state.zone, state.autoEmpty),
                             isOpen = isOpen,
-                            onToggleOpen = { open = if (isOpen) open - entry.list.id else open + entry.list.id },
+                            onToggleOpen = {
+                                // One thing open at a time: showing a list's tasks closes an open
+                                // task and any other list.
+                                if (isOpen) {
+                                    open = open - entry.list.id
+                                } else {
+                                    open = setOf(entry.list.id)
+                                    expanded = null
+                                }
+                            },
                             onRestoreList = { onRestoreList(entry) },
                             onDeleteList = { onDeleteList(entry) },
                             modifier = Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -259,7 +280,7 @@ private fun TrashList(
                             TaskItem(
                                 task = task,
                                 countdown = null,
-                                inList = true,
+                                group = entry.list.id,
                                 modifier = Modifier.animateItem().padding(start = 40.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
                             )
                         }

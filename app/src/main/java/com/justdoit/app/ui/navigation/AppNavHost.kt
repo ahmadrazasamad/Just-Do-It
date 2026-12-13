@@ -73,7 +73,7 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 navController.navigate(Routes.editTask(l.taskId)) { popUpTo(Routes.MAIN) }
                 links.consume(l)
             }
-            AppLink.Overdue -> navController.popBackStack(Routes.MAIN, inclusive = false)
+            AppLink.Overdue, AppLink.QuickAdd -> navController.popBackStack(Routes.MAIN, inclusive = false)
             // Settings shares the backup, then marks the link handled.
             AppLink.ShareBackup -> navController.navigate(Routes.SETTINGS) {
                 popUpTo(Routes.MAIN)
@@ -105,6 +105,8 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                     viewModel.selectList(null)
                     links.consume(AppLink.Overdue)
                 }
+                // The widget's "+": All Tasks, then the quick-add sheet (MainScreen consumes it).
+                if (link == AppLink.QuickAdd) viewModel.selectList(null)
             }
             MainScreen(
                 viewModel = viewModel,
@@ -115,6 +117,8 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 onCompleted = { navController.navigate(Routes.COMPLETED) },
                 onTrash = { navController.navigate(Routes.TRASH) },
                 onSearch = { navController.navigate(Routes.SEARCH) },
+                openQuickAdd = link == AppLink.QuickAdd,
+                onQuickAddOpened = { links.consume(AppLink.QuickAdd) },
             )
         }
         composable(

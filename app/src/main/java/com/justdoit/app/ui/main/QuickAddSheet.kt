@@ -20,8 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +49,7 @@ import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogDate
 import com.justdoit.app.ui.common.DuePickerDialogTime
+import com.justdoit.app.ui.common.ListPickerDialog
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
 import com.justdoit.app.ui.common.rememberDueFormat
@@ -152,17 +151,18 @@ fun QuickAddSheet(
                     label = { Text(time?.let(format::time) ?: "Set time") },
                     leadingIcon = { Icon(AppIcons.Schedule, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
-                Column {
-                    AssistChip(
-                        onClick = { pickList = true },
-                        label = { Text(list.name, maxLines = 1) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                AssistChip(
+                    onClick = { pickList = true },
+                    label = { Text(list.name, maxLines = 1) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+                if (pickList) {
+                    ListPickerDialog(
+                        lists = lists,
+                        selectedId = listId,
+                        onPick = { listId = it.id; pickList = false },
+                        onDismiss = { pickList = false },
                     )
-                    DropdownMenu(expanded = pickList, onDismissRequest = { pickList = false }) {
-                        lists.forEach { item ->
-                            DropdownMenuItem(text = { Text(item.name) }, onClick = { listId = item.id; pickList = false })
-                        }
-                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

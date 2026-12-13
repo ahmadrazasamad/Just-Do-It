@@ -18,6 +18,9 @@ sealed interface AppLink {
 
     /** The monthly backup reminder: open the share sheet for the latest backup. */
     data object ShareBackup : AppLink
+
+    /** The widget's "+": All Tasks with the quick-add sheet open. */
+    data object QuickAdd : AppLink
 }
 
 /**
@@ -29,16 +32,21 @@ class AppLinks @Inject constructor() {
     private val _pending = MutableStateFlow<AppLink?>(null)
     val pending: StateFlow<AppLink?> = _pending.asStateFlow()
 
-    /** Reads the link (if any) from the intent that opened the activity. */
-    fun handle(intent: Intent?) {
-        intent ?: return
+    /**
+     * Reads the link (if any) from the intent that opened the activity. Returns whether there
+     * was one: the app was opened from a notification or the widget, not from its icon.
+     */
+    fun handle(intent: Intent?): Boolean {
+        intent ?: return false
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
         _pending.value = when {
             taskId >= 0 -> AppLink.OpenTask(taskId)
             intent.getBooleanExtra(EXTRA_OVERDUE, false) -> AppLink.Overdue
             intent.getBooleanExtra(EXTRA_SHARE_BACKUP, false) -> AppLink.ShareBackup
-            else -> return
+            intent.getBooleanExtra(EXTRA_QUICK_ADD, false) -> AppLink.QuickAdd
+            else -> return false
         }
+        return true
     }
 
     fun consume(link: AppLink) {
@@ -49,10 +57,14 @@ class AppLinks @Inject constructor() {
         private const val EXTRA_TASK_ID = "com.justdoit.app.extra.TASK_ID"
         private const val EXTRA_OVERDUE = "com.justdoit.app.extra.OVERDUE"
         private const val EXTRA_SHARE_BACKUP = "com.justdoit.app.extra.SHARE_BACKUP"
+        private const val EXTRA_QUICK_ADD = "com.justdoit.app.extra.QUICK_ADD"
 
         fun openTask(context: Context, taskId: Long): Intent = activity(context).putExtra(EXTRA_TASK_ID, taskId)
 
+        /** All Tasks (the daily summary, and the widget's title). */
         fun overdue(context: Context): Intent = activity(context).putExtra(EXTRA_OVERDUE, true)
+
+        fun quickAdd(context: Context): Intent = activity(context).putExtra(EXTRA_QUICK_ADD, true)
 
         fun shareBackup(context: Context): Intent = activity(context).putExtra(EXTRA_SHARE_BACKUP, true)
 

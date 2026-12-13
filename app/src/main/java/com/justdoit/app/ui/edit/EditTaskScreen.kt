@@ -17,12 +17,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.justdoit.app.ui.common.ListPickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -123,26 +125,35 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
             )
 
             val list = lists.firstOrNull { it.id == form.listId }
-            ExposedDropdownMenuBox(expanded = listMenu, onExpandedChange = { listMenu = it }) {
+            // The list: tapping the field opens a dialog with every list (not a small menu over
+            // the form, which covered the fields below it).
+            Box {
                 OutlinedTextField(
                     value = list?.name ?: "",
                     onValueChange = {},
                     readOnly = true,
                     label = { Text("List") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = listMenu) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                    trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                DropdownMenu(expanded = listMenu, onDismissRequest = { listMenu = false }) {
-                    lists.forEach { item ->
-                        DropdownMenuItem(
-                            text = { Text(item.name) },
-                            onClick = {
-                                viewModel.update(form.copy(listId = item.id))
-                                listMenu = false
-                            },
-                        )
-                    }
-                }
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clickable(onClickLabel = "Choose list", role = Role.Button) { listMenu = true }
+                        .semantics { contentDescription = "List: ${list?.name.orEmpty()}" },
+                )
+            }
+            if (listMenu) {
+                ListPickerDialog(
+                    lists = lists,
+                    selectedId = form.listId,
+                    onPick = {
+                        viewModel.update(form.copy(listId = it.id))
+                        listMenu = false
+                    },
+                    onDismiss = { listMenu = false },
+                )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

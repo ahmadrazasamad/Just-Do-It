@@ -31,6 +31,13 @@ class SplashViewModelTest {
     }
 
     @Test
+    fun `opening from the widget or a notification doesn't play it, even on a cold start`() {
+        val vm = SplashViewModel().apply { decide(restoredFromSavedState = false, newProcess = true, openedFromLink = true) }
+        assertFalse(vm.playsAppSplash)
+        assertTrue(vm.isFinished)
+    }
+
+    @Test
     fun `rotation during the splash keeps the first decision`() {
         val vm = SplashViewModel()
         vm.decide(restoredFromSavedState = false, newProcess = true)

@@ -52,18 +52,20 @@ class SplashViewModel : ViewModel() {
      * - Rotation: the ViewModel survives, so the first decision stands and a running splash
      *   carries on.
      * - Reopening while the process is alive: [ColdStart] has already been claimed; doesn't play.
+     * - Opened from a notification or the widget ([openedFromLink]): doesn't play; the user
+     *   goes straight to the task or screen they tapped.
      */
-    fun decide(restoredFromSavedState: Boolean) {
+    fun decide(restoredFromSavedState: Boolean, openedFromLink: Boolean = false) {
         if (decided) return
         // Claimed either way, so later launches in this process skip the splash too.
-        decide(restoredFromSavedState, newProcess = ColdStart.claim())
+        decide(restoredFromSavedState, newProcess = ColdStart.claim(), openedFromLink = openedFromLink)
     }
 
     /** [decide] with the "first activity of this process" answer given (for tests). */
-    internal fun decide(restoredFromSavedState: Boolean, newProcess: Boolean) {
+    internal fun decide(restoredFromSavedState: Boolean, newProcess: Boolean, openedFromLink: Boolean = false) {
         if (decided) return
         decided = true
-        playsAppSplash = newProcess && !restoredFromSavedState
+        playsAppSplash = newProcess && !restoredFromSavedState && !openedFromLink
         isFinished = !playsAppSplash
     }
 

@@ -64,6 +64,10 @@ class DueFormat(private val is24Hour: Boolean, private val locale: Locale) {
         else -> (if (date.year == today.year) dateThisYear else dateOtherYear).format(date)
     }
 
+    /** A date without "Today" or "Tomorrow": "Sat 31 Jan", or "Sat 31 Jan 2027" in another year. */
+    fun plainDate(date: LocalDate, today: LocalDate): String =
+        (if (date.year == today.year) dateThisYear else dateOtherYear).format(date)
+
     /** Always with the year: "Sat 31 Jan 2026". */
     fun fullDate(date: LocalDate): String = fullDate.format(date)
 

@@ -10,6 +10,7 @@ import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.speech.SpeechItem
+import com.justdoit.app.widget.WidgetRefresh
 import com.justdoit.app.speech.SpeechRequests
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +120,8 @@ class SystemEventsReceiver : InjectedReceiver() {
         scope.launch {
             try {
                 scheduler.sync()
+                // The widget's dates ("Today", times in 12/24 hours) may read differently now.
+                WidgetRefresh.now(context)
             } finally {
                 pending.finish()
             }
