@@ -49,7 +49,14 @@ import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogDate
 import com.justdoit.app.ui.common.DuePickerDialogTime
-import com.justdoit.app.ui.common.ListPickerDialog
+import com.justdoit.app.ui.common.ListMenuItems
+import com.justdoit.app.ui.common.rememberOpenAfterKeyboard
+import com.justdoit.app.ui.common.ListMenuMaxHeight
+import com.justdoit.app.ui.common.ScrollToSelected
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
 import com.justdoit.app.ui.common.rememberDueFormat
@@ -151,18 +158,25 @@ fun QuickAddSheet(
                     label = { Text(time?.let(format::time) ?: "Set time") },
                     leadingIcon = { Icon(AppIcons.Schedule, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
-                AssistChip(
-                    onClick = { pickList = true },
-                    label = { Text(list.name, maxLines = 1) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-                )
-                if (pickList) {
-                    ListPickerDialog(
-                        lists = lists,
-                        selectedId = listId,
-                        onPick = { listId = it.id; pickList = false },
-                        onDismiss = { pickList = false },
+                // The list: a drop-down that hangs from the chip (above it when there's no room
+                // below), about five lists tall, scrolling past that. The keyboard goes first.
+                Box {
+                    val openListMenu = rememberOpenAfterKeyboard { pickList = true }
+                    AssistChip(
+                        onClick = openListMenu,
+                        label = { Text(list.name, maxLines = 1) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                     )
+                    val scroll = rememberScrollState()
+                    ScrollToSelected(pickList, lists, listId, scroll)
+                    DropdownMenu(
+                        expanded = pickList,
+                        onDismissRequest = { pickList = false },
+                        scrollState = scroll,
+                        modifier = Modifier.heightIn(max = ListMenuMaxHeight).widthIn(min = 200.dp, max = 280.dp),
+                    ) {
+                        ListMenuItems(lists, listId) { listId = it.id; pickList = false }
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
