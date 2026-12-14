@@ -48,6 +48,8 @@ class ReminderReceiver : InjectedReceiver() {
                 Log.w(TAG, "Skipped ${intent.action}: ${e.rule}")
             } finally {
                 scheduler.sync()
+                // A task's due time has come: the widget shows it as overdue now.
+                if (intent.action == ACTION_FIRE) WidgetRefresh.clockTick(context)
                 pending.finish()
             }
         }

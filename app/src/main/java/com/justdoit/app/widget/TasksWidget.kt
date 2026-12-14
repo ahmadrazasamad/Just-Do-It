@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -30,6 +32,7 @@ import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -56,9 +59,11 @@ import com.justdoit.app.data.settings.ThemeSetting
 import com.justdoit.app.ui.common.DueFormat
 import com.justdoit.app.ui.theme.BlueOnDark
 import com.justdoit.app.ui.theme.BlueOnLight
+import com.justdoit.app.ui.theme.BrandCoral
 import com.justdoit.app.ui.theme.BrandNavy
 import com.justdoit.app.ui.theme.BrandOffWhite
 import com.justdoit.app.ui.theme.BrandSlate
+import com.justdoit.app.ui.theme.CoralOnLight
 import com.justdoit.app.ui.theme.NavySurface
 import com.justdoit.app.ui.theme.SlateOnDark
 import com.justdoit.app.ui.theme.TextOnDark
@@ -67,6 +72,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
+import java.time.Instant
+import java.time.LocalDateTime
 import androidx.glance.color.ColorProvider as DayNight
 
 /**
@@ -75,7 +82,9 @@ import androidx.glance.color.ColorProvider as DayNight
  * Tasks, and "+" opens the app with quick add. Tasks can't be changed from the widget.
  *
  * The widget watches the tasks and the Light/Dark choice while it's on screen, so an added,
- * renamed, completed or deleted task shows (or leaves) at once.
+ * renamed, completed or deleted task shows (or leaves) at once. When a task's due time comes,
+ * its reminder alarm calls [WidgetRefresh.clockTick], which redraws the widget so the task's
+ * date turns coral (overdue).
  */
 class TasksWidget : GlanceAppWidget() {
 
@@ -100,7 +109,10 @@ class TasksWidget : GlanceAppWidget() {
             val tasksFlow = remember { repo.observeActive() }
             val tasks by tasksFlow.collectAsState(first)
             val choice by theme.choice.collectAsState()
-            val content = WidgetData.build(tasks, time.today(), dueFormat(context))
+            // Read so the widget redraws (and re-checks what's overdue) when the clock ticks.
+            currentState<Preferences>()[CLOCK_TICK]
+            val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(time.nowMillis()), time.zone())
+            val content = WidgetData.build(tasks, now, dueFormat(context))
             WidgetBody(context, content, WidgetPalette.of(choice))
         }
     }
@@ -109,7 +121,7 @@ class TasksWidget : GlanceAppWidget() {
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val sample = WidgetContent(
             rows = listOf(
-                WidgetRow(-1, "Pay the electricity bill", "Sat 12 Dec, 6:00 pm"),
+                WidgetRow(-1, "Pay the electricity bill", "Sat 12 Dec, 6:00 pm", overdue = true),
                 WidgetRow(-2, "Buy milk and bread", "Sun 13 Dec, 5:30 pm"),
                 WidgetRow(-3, "Call the plumber", "Sun 13 Dec, 7:00 pm"),
                 WidgetRow(-4, "Upload the assignment", "Mon 14 Dec, 9:00 am"),
@@ -122,6 +134,11 @@ class TasksWidget : GlanceAppWidget() {
     private fun dueFormat(context: Context): DueFormat {
         val locale = context.resources.configuration.locales[0] ?: java.util.Locale.getDefault()
         return DueFormat(DateFormat.is24HourFormat(context), locale)
+    }
+
+    companion object {
+        /** Set by [WidgetRefresh.clockTick]; a new value makes the widget redraw. */
+        val CLOCK_TICK = longPreferencesKey("clock_tick")
     }
 }
 
@@ -143,6 +160,9 @@ data class WidgetPalette(
     /** The due date and time: blue, like the dates in the old app's widget. */
     val dueDay: Int,
     val dueNight: Int,
+    /** An overdue task's date and time: coral, as in the app. */
+    val overdueDay: Int = CoralOnLight.toArgb(),
+    val overdueNight: Int = BrandCoral.toArgb(),
 ) {
     companion object {
         /** The light theme's readable blue; on navy a lighter blue, as dark brand blue is hard to read. */
@@ -161,15 +181,16 @@ data class WidgetPalette(
                     light[2].toArgb(), dark[2].toArgb(), dueLight.toArgb(), dueDark.toArgb(),
                 )
             }
-            ThemeChoice.LIGHT -> fixed(light, dueLight, R.drawable.widget_logo_light)
-            ThemeChoice.DARK -> fixed(dark, dueDark, R.drawable.widget_logo_dark)
+            ThemeChoice.LIGHT -> fixed(light, dueLight, CoralOnLight, R.drawable.widget_logo_light)
+            ThemeChoice.DARK -> fixed(dark, dueDark, BrandCoral, R.drawable.widget_logo_dark)
         }
 
-        private fun fixed(colors: List<Color>, due: Color, logo: Int): WidgetPalette {
+        private fun fixed(colors: List<Color>, due: Color, overdue: Color, logo: Int): WidgetPalette {
             val c = colors.map { ColorProvider(it) }
             return WidgetPalette(
                 c[0], c[1], c[2], c[3], c[4], logo,
                 colors[2].toArgb(), colors[2].toArgb(), due.toArgb(), due.toArgb(),
+                overdue.toArgb(), overdue.toArgb(),
             )
         }
     }
@@ -275,13 +296,15 @@ private fun rowView(context: Context, row: WidgetRow, palette: WidgetPalette): R
     RemoteViews(context.packageName, R.layout.widget_task_row).apply {
         setTextViewText(R.id.widget_task_title, row.title)
         setTextViewText(R.id.widget_task_due, row.due)
+        val dueDay = if (row.overdue) palette.overdueDay else palette.dueDay
+        val dueNight = if (row.overdue) palette.overdueNight else palette.dueNight
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // The launcher picks the day or night colour, like Glance's own colours.
             setColorInt(R.id.widget_task_title, "setTextColor", palette.textDay, palette.textNight)
-            setColorInt(R.id.widget_task_due, "setTextColor", palette.dueDay, palette.dueNight)
+            setColorInt(R.id.widget_task_due, "setTextColor", dueDay, dueNight)
         } else {
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             setTextColor(R.id.widget_task_title, if (night) palette.textNight else palette.textDay)
-            setTextColor(R.id.widget_task_due, if (night) palette.dueNight else palette.dueDay)
+            setTextColor(R.id.widget_task_due, if (night) dueNight else dueDay)
         }
     }
