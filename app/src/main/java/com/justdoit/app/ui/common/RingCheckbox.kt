@@ -26,13 +26,14 @@ import com.justdoit.app.ui.theme.JustDoItTheme
 
 /**
  * The task checkbox, echoing the logo: an empty circle, which turns into the logo's ring and
- * check mark when ticked. 48dp touch target, 26dp drawing.
+ * check mark when ticked. 48dp touch target, 26dp drawing. With [onCheckedChange] null it's
+ * only a picture, for a row that is itself the checkbox (the row then carries the label).
  */
 @Composable
 fun RingCheckbox(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    contentDescription: String,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     val progress by animateFloatAsState(if (checked) 1f else 0f, tween(220), label = "check")
@@ -41,14 +42,21 @@ fun RingCheckbox(
     Box(
         modifier
             .size(48.dp)
-            .toggleable(
-                value = checked,
-                onValueChange = onCheckedChange,
-                role = Role.Checkbox,
-                interactionSource = null,
-                indication = ripple(bounded = false, radius = 22.dp),
-            )
-            .semantics { this.contentDescription = contentDescription },
+            .then(
+                if (onCheckedChange == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .toggleable(
+                            value = checked,
+                            onValueChange = onCheckedChange,
+                            role = Role.Checkbox,
+                            interactionSource = null,
+                            indication = ripple(bounded = false, radius = 22.dp),
+                        )
+                        .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(26.dp)) {

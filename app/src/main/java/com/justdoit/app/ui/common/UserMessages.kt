@@ -22,8 +22,8 @@ class UserMessage(
 
 /**
  * Messages that outlive the screen that caused them, e.g. "Moved to Trash · Undo" after
- * deleting from the edit screen, shown on the main screen once it's back. Each message is
- * shown once.
+ * deleting from the edit screen, shown on the screen you go back to (main, Completed or
+ * Search). Each message is shown once.
  */
 @Singleton
 class UserMessages @Inject constructor() {

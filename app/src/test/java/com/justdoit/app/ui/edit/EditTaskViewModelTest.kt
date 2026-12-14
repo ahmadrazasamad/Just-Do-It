@@ -23,6 +23,9 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -41,11 +44,11 @@ class EditTaskViewModelTest : DbTestBase() {
     @After
     fun resetMainDispatcher() = Dispatchers.resetMain()
 
-    private fun viewModel(args: Map<String, Any?>): EditTaskViewModel {
+    private fun viewModel(args: Map<String, Any?>, messages: UserMessages = UserMessages()): EditTaskViewModel {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settings = SettingsStore(context)
         val prompt = ReminderPrompt(settings, ReminderNotifications(context))
-        return EditTaskViewModel(repo, UserMessages(), prompt, TrashNotice(settings), time, SavedStateHandle(args))
+        return EditTaskViewModel(repo, messages, prompt, TrashNotice(settings), time, SavedStateHandle(args))
     }
 
     private suspend fun activeTitles(): List<String> = repo.observeActive().first().map { it.title }
@@ -123,5 +126,68 @@ class EditTaskViewModelTest : DbTestBase() {
         assertEquals(emptyList<String>(), activeTitles())
         // One Trash batch, so one Undo brings it back.
         assertEquals(1L, longQuery("SELECT COUNT(DISTINCT trash_batch) FROM tasks WHERE trashed_at IS NOT NULL"))
+    }
+
+    @Test
+    fun taskFinishedIsAppliedOnlyBySaveWithTheOtherEdits() = runBlocking {
+        val task = repo.addTask(draft(title = "Helo"))
+        val messages = UserMessages()
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id), messages)
+        withTimeout(5_000) { vm.loaded.first { it } }
+        assertFalse(vm.form.value.finished)
+
+        // Ticking only changes the form: nothing is saved and the screen stays open.
+        vm.update(vm.form.value.copy(title = "Hello", finished = true))
+        assertFalse(vm.closed.value)
+        assertNull(repo.getTask(task.id)!!.completedAt)
+        assertTrue("Back asks before discarding the tick", vm.hasChanges)
+
+        vm.save()
+        withTimeout(5_000) { vm.closed.first { it } }
+        val done = repo.getTask(task.id)!!
+        assertEquals("Hello", done.title)
+        assertNotNull(done.completedAt)
+        assertEquals(emptyList<String>(), activeTitles())
+
+        // Undo (on the screen it goes back to) reverses only the finishing.
+        val message = withTimeout(5_000) { messages.messages.first() }
+        assertEquals("Completed: Hello", message.text)
+        message.undo!!.invoke()
+        assertEquals(listOf("Hello"), activeTitles())
+    }
+
+    @Test
+    fun untickingAFinishedTaskAndSavingMakesItActive() = runBlocking {
+        val task = repo.addTask(draft(title = "Pay rent"))
+        repo.completeTask(task.id)
+        val messages = UserMessages()
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id), messages)
+        withTimeout(5_000) { vm.loaded.first { it } }
+        assertTrue(vm.form.value.finished)
+
+        vm.update(vm.form.value.copy(finished = false))
+        assertNotNull("Not until Save", repo.getTask(task.id)!!.completedAt)
+        vm.save()
+        withTimeout(5_000) { vm.closed.first { it } }
+
+        assertNull(repo.getTask(task.id)!!.completedAt)
+        assertEquals(listOf("Pay rent"), activeTitles())
+        assertEquals("Restored: Pay rent", withTimeout(5_000) { messages.messages.first() }.text)
+    }
+
+    @Test
+    fun savingWithoutTouchingTaskFinishedKeepsItsState() = runBlocking {
+        val task = repo.addTask(draft(title = "Gym"))
+        repo.completeTask(task.id)
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id))
+        withTimeout(5_000) { vm.loaded.first { it } }
+
+        vm.update(vm.form.value.copy(title = "Gym session"))
+        vm.save()
+        withTimeout(5_000) { vm.closed.first { it } }
+
+        val saved = repo.getTask(task.id)!!
+        assertEquals("Gym session", saved.title)
+        assertNotNull("Still completed", saved.completedAt)
     }
 }

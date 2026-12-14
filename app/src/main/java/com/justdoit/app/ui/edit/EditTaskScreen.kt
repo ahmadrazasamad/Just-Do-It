@@ -1,6 +1,7 @@
 package com.justdoit.app.ui.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.semantics.contentDescription
 import com.justdoit.app.ui.common.ListDropdownField
@@ -35,7 +38,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +51,7 @@ import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogDate
 import com.justdoit.app.ui.common.DuePickerDialogTime
 import com.justdoit.app.ui.common.RepeatText
+import com.justdoit.app.ui.common.RingCheckbox
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
 import com.justdoit.app.ui.common.rememberDueFormat
@@ -155,12 +163,22 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
                 }
             }
 
-            val inPast = form.time?.let { form.date.atTime(it) < LocalDateTime.now() } == true
+            // A finished task never shows as overdue.
+            val inPast = !form.finished && form.time?.let { form.date.atTime(it) < LocalDateTime.now() } == true
             Text(
                 text = hint ?: if (inPast) "This time has passed: the task will show as overdue" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (hint == null && inPast) JustDoItTheme.brandColors.overdue else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            // Last in the form. Like the other fields it changes only the form; Save applies it.
+            if (viewModel.taskId != null) {
+                FinishedCheckbox(
+                    finished = form.finished,
+                    enabled = !busy,
+                    onChange = { viewModel.update(form.copy(finished = it)) },
+                )
+            }
         }
     }
 
@@ -190,6 +208,33 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
             text = { Text("What you changed here won't be saved.") },
             confirmButton = { TextButton(onClick = { askDiscard = false; onClose() }) { Text("Discard") } },
             dismissButton = { TextButton(onClick = { askDiscard = false }) { Text("Keep editing") } },
+        )
+    }
+}
+
+/**
+ * "Task finished?": the whole row is the checkbox, shaped like the Repeat button above it.
+ * A field like the others: ticked ("Task finished!"), Save completes the task; un-ticked on a
+ * finished task, Save makes it active again.
+ */
+@Composable
+private fun FinishedCheckbox(finished: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val shape = ButtonDefaults.outlinedShape
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(shape)
+            .border(ButtonDefaults.outlinedButtonBorder(enabled = true), shape)
+            .toggleable(value = finished, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .padding(start = 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RingCheckbox(checked = finished, onCheckedChange = null, contentDescription = null)
+        Text(
+            if (finished) "Task finished!" else "Task finished?",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 4.dp),
         )
     }
 }

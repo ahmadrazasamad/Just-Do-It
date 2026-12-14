@@ -18,6 +18,7 @@ import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.ui.common.UserMessage
+import com.justdoit.app.ui.common.UserMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,6 +56,7 @@ class CompletedViewModel @Inject constructor(
     private val time: TimeSource,
     private val trashNotice: TrashNotice,
     private val savedState: SavedStateHandle,
+    shared: UserMessages,
 ) : ViewModel() {
 
     val lists: StateFlow<List<ListEntity>> = repo.observeLists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -67,7 +70,9 @@ class CompletedViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _messages = Channel<UserMessage>(Channel.BUFFERED)
-    val messages: Flow<UserMessage> = _messages.receiveAsFlow()
+
+    /** This screen's messages, plus those from the edit screen opened from here (e.g. "Completed · Undo"). */
+    val messages: Flow<UserMessage> = merge(_messages.receiveAsFlow(), shared.messages)
 
     val pages: Flow<PagingData<CompletedItem>> =
         combine(listId, query.debounce { if (it.isBlank()) 0 else 250 }) { list, text -> list to text }

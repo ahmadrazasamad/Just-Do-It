@@ -42,6 +42,8 @@ data class EditForm(
     val repeat: RepeatChoice = RepeatChoice(),
     /** An existing repeating task's anchor date ("the 31st"), kept while the due date stays. */
     val anchor: LocalDate? = null,
+    /** The "Task finished?" checkbox: the task is completed once saved. */
+    val finished: Boolean = false,
 ) {
     /**
      * The date the repeat description refers to ("on the 31st"). The edit screen drops [anchor]
@@ -105,6 +107,7 @@ class EditTaskViewModel @Inject constructor(
 
     private var task: TaskEntity? = null
 
+
     val hasChanges: Boolean get() = _form.value != initial
 
     init {
@@ -125,6 +128,7 @@ class EditTaskViewModel @Inject constructor(
                         time = existing.dueTime,
                         repeat = RepeatChoice(existing.repeatType, existing.repeatInterval, existing.repeatWeekdays, existing.repeatIfMissed),
                         anchor = existing.repeatAnchorDate,
+                        finished = existing.isCompleted,
                     )
                     start(form, initialForm = form)
                 }
@@ -160,17 +164,7 @@ class EditTaskViewModel @Inject constructor(
     fun save() {
         val f = _form.value
         if (_busy.value || !_loaded.value || f.hint != null) return
-        val draft = TaskDraft(
-            listId = f.listId,
-            title = f.title,
-            note = f.note,
-            dueDate = f.date,
-            dueTime = f.time ?: return,
-            repeatType = f.repeat.type,
-            repeatInterval = f.repeat.interval,
-            repeatWeekdays = f.repeat.weekdays,
-            repeatIfMissed = f.repeat.ifMissed,
-        )
+        val draft = f.toDraft() ?: return
         _busy.value = true // set before launching: a second tap in the same frame sees it
         viewModelScope.launch {
             try {
@@ -179,6 +173,7 @@ class EditTaskViewModel @Inject constructor(
                     repo.addTask(draft)
                 } else {
                     repo.updateTask(existing.id, draft)
+                    if (f.finished != existing.isCompleted) finish(existing.id, f.finished, draft.title)
                 }
                 reminderPrompt.taskSaved()
                 _closed.value = true
@@ -189,7 +184,38 @@ class EditTaskViewModel @Inject constructor(
         }
     }
 
-    /** Moves the task to Trash; the main screen offers Undo. */
+    /**
+     * Saving with "Task finished?" changed completes the task (or makes a finished one active
+     * again), after the other changes are saved. The screen it goes back to offers Undo, which
+     * reverses only the finishing, as the checkbox on a task card does.
+     */
+    private suspend fun finish(id: Long, finished: Boolean, title: String) {
+        val short = title.trim().short()
+        if (finished) {
+            repo.completeTask(id)
+            messages.post(UserMessage("Completed: $short") { repo.uncompleteTask(id) })
+        } else {
+            repo.uncompleteTask(id)
+            messages.post(UserMessage("Restored: $short") { repo.completeTask(id) })
+        }
+    }
+
+    private fun EditForm.toDraft(): TaskDraft? = TaskDraft(
+        listId = listId,
+        title = title,
+        note = note,
+        dueDate = date,
+        dueTime = time ?: return null,
+        repeatType = repeat.type,
+        repeatInterval = repeat.interval,
+        repeatWeekdays = repeat.weekdays,
+        repeatIfMissed = repeat.ifMissed,
+    )
+
+    private fun String.short(): String =
+        if (TextRules.visibleLength(this) > 40) TextRules.takeVisible(this, 39).trimEnd() + "…" else this
+
+    /** Moves the task to Trash; the screen it goes back to offers Undo. */
     fun delete() {
         val id = taskId ?: return
         if (_busy.value) return
@@ -224,6 +250,7 @@ data class EditFormState(
     val repeatWeekdays: Int,
     val repeatIfMissed: String,
     val anchor: String?,
+    val finished: Boolean,
 ) : java.io.Serializable {
     fun toForm() = EditForm(
         title = title,
@@ -233,6 +260,7 @@ data class EditFormState(
         time = time?.let(LocalTime::parse),
         repeat = RepeatChoice(RepeatType.valueOf(repeatType), repeatInterval, repeatWeekdays, IfMissed.valueOf(repeatIfMissed)),
         anchor = anchor?.let(LocalDate::parse),
+        finished = finished,
     )
 
     companion object {
@@ -247,7 +275,8 @@ data class EditFormState(
             repeatWeekdays = form.repeat.weekdays,
             repeatIfMissed = form.repeat.ifMissed.name,
             anchor = form.anchor?.toString(),
+            finished = form.finished,
         )
-        private const val serialVersionUID = 2L
+        private const val serialVersionUID = 3L
     }
 }

@@ -13,6 +13,7 @@ import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.ui.common.UserMessage
+import com.justdoit.app.ui.common.UserMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -52,6 +54,7 @@ class SearchViewModel @Inject constructor(
     private val time: TimeSource,
     settings: SettingsStore,
     private val savedState: SavedStateHandle,
+    shared: UserMessages,
 ) : ViewModel() {
 
     val query: StateFlow<String> = savedState.getStateFlow(KEY_QUERY, "")
@@ -77,7 +80,9 @@ class SearchViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = Channel<UserMessage>(Channel.BUFFERED)
-    val messages: Flow<UserMessage> = _messages.receiveAsFlow()
+
+    /** This screen's messages, plus those from the edit screen opened from here (e.g. "Completed · Undo"). */
+    val messages: Flow<UserMessage> = merge(_messages.receiveAsFlow(), shared.messages)
 
     fun setQuery(text: String) {
         savedState[KEY_QUERY] = text
