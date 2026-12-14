@@ -33,3 +33,6 @@ keystore.properties
 
 # Private build specification for Claude (kept locally, never committed)
 /JUST-DO-IT-build-prompt.md
+
+# QA work: the SQA prompt, reports and phone screenshots (may show real tasks)
+/qa/
