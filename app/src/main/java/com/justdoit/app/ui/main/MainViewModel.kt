@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.reminders.ReminderPrompt
@@ -174,7 +175,7 @@ class MainViewModel @Inject constructor(
             try {
                 block()
             } catch (e: DataRuleException) {
-                messages.post(UserMessage("Couldn't save: ${e.rule.name.lowercase().replace('_', ' ')}"))
+                messages.post(UserMessage(e.rule.userMessage()))
             }
         }
     }

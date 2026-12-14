@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.NoteCheck
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
@@ -183,7 +184,7 @@ class EditTaskViewModel @Inject constructor(
                 _closed.value = true
             } catch (e: DataRuleException) {
                 _busy.value = false // let the user fix it and try again
-                messages.post(UserMessage("Couldn't save: ${e.rule.name.lowercase().replace('_', ' ')}"))
+                messages.post(UserMessage(e.rule.userMessage()))
             }
         }
     }

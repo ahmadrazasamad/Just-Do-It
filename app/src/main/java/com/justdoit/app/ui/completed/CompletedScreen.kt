@@ -1,5 +1,7 @@
 package com.justdoit.app.ui.completed
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,12 +102,28 @@ fun CompletedScreen(viewModel: CompletedViewModel, onBack: () -> Unit, onOpenTas
             val loading = items.loadState.refresh is LoadState.Loading
             if (!loading && items.itemCount == 0) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (query.isNotBlank()) "No completed tasks match \"${query.trim()}\"" else "No completed tasks yet",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                    if (query.isNotBlank()) {
+                        Text(
+                            "No completed tasks match \"${query.trim()}\"",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    } else {
+                        // Nothing completed yet (in this list): a picture, like Main and Trash.
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            AllDoneIllustration(Modifier.widthIn(max = 260.dp).fillMaxWidth())
+                            Spacer(Modifier.height(24.dp))
+                            Text("No completed tasks yet", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Tasks you finish are kept here for good, with the day you did them.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {

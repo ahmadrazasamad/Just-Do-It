@@ -1,5 +1,7 @@
 package com.justdoit.app.ui.settings
 
+import com.justdoit.app.devtools.DevToolsEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -292,6 +294,12 @@ fun SettingsScreen(
                 leadingContent = { Icon(AppIcons.DeleteForever, contentDescription = null) },
                 supportingContent = { Text(autoEmptyLabel(trashAutoEmpty)) },
             ) { Text("Empty Trash automatically") }
+
+            // Debug builds: test-data buttons. The release build shows nothing here.
+            val devTools = remember {
+                EntryPointAccessors.fromApplication(context.applicationContext, DevToolsEntryPoint::class.java).devTools()
+            }
+            devTools.SettingsSection()
 
             SectionTitle("About")
             Column(

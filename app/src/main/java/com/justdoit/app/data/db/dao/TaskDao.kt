@@ -31,6 +31,10 @@ interface TaskDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(task: TaskEntity): Long
 
+    /** Many tasks in one call (imports): much quicker than one [insert] call per task. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(tasks: List<TaskEntity>)
+
     @Update(onConflict = OnConflictStrategy.ABORT)
     suspend fun update(task: TaskEntity)
 

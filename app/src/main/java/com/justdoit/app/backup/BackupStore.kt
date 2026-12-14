@@ -68,7 +68,7 @@ class BackupStore @Inject constructor(
         lists.deleteAllForReplace()
         val idOf = HashMap<String, Long>()
         for (list in data.lists) idOf[list.uid] = lists.insert(list.toEntity(sortOrder = list.sortOrder, name = list.name))
-        for (task in data.tasks) tasks.insert(task.toEntity(idOf.getValue(task.listUid)))
+        tasks.insertAll(data.tasks.map { it.toEntity(idOf.getValue(it.listUid)) })
         ImportResult(listsAdded = data.lists.size, tasksAdded = data.tasks.size)
     }
 
@@ -140,12 +140,13 @@ class BackupStore @Inject constructor(
 
         // 4. Tasks: new ones are added; for known ones the newer version wins.
         val localTasks = tasks.getAll().associateBy { it.uid }
+        val added = ArrayList<TaskEntity>()
         for (backup in data.tasks) {
             val listId = idOf.getValue(backup.listUid)
             val local = localTasks[backup.uid]
             result = when {
                 local == null -> {
-                    tasks.insert(backup.toEntity(listId))
+                    added += backup.toEntity(listId)
                     result.copy(tasksAdded = result.tasksAdded + 1)
                 }
                 backup.updatedAt > local.updatedAt -> {
@@ -155,6 +156,7 @@ class BackupStore @Inject constructor(
                 else -> result.copy(unchanged = result.unchanged + 1)
             }
         }
+        tasks.insertAll(added)
 
         // 5. A task that isn't in Trash always has its list in use: bring such lists back.
         lists.trashedWithLiveTasks().forEach { repo.restoreListRow(it, now) }

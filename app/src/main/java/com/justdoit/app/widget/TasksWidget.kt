@@ -54,7 +54,8 @@ import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.settings.ThemeChoice
 import com.justdoit.app.data.settings.ThemeSetting
 import com.justdoit.app.ui.common.DueFormat
-import com.justdoit.app.ui.theme.BrandBlue
+import com.justdoit.app.ui.theme.BlueOnDark
+import com.justdoit.app.ui.theme.BlueOnLight
 import com.justdoit.app.ui.theme.BrandNavy
 import com.justdoit.app.ui.theme.BrandOffWhite
 import com.justdoit.app.ui.theme.BrandSlate
@@ -144,12 +145,13 @@ data class WidgetPalette(
     val dueNight: Int,
 ) {
     companion object {
-        /** Brand blue on light; a lighter blue on navy, which brand blue is too dark for. */
-        private val dueLight = BrandBlue
+        /** The light theme's readable blue; on navy a lighter blue, as dark brand blue is hard to read. */
+        private val dueLight = BlueOnLight
         private val dueDark = Color(0xFF6EA8FF)
 
-        private val light = listOf(BrandOffWhite, Color.White, BrandNavy, BrandSlate, BrandBlue)
-        private val dark = listOf(BrandNavy, NavySurface, TextOnDark, SlateOnDark, BrandBlue)
+        // The "+" circle and the "N more" link use the themes' blues (readable as text).
+        private val light = listOf(BrandOffWhite, Color.White, BrandNavy, BrandSlate, BlueOnLight)
+        private val dark = listOf(BrandNavy, NavySurface, TextOnDark, SlateOnDark, BlueOnDark)
 
         fun of(choice: ThemeChoice): WidgetPalette = when (choice) {
             ThemeChoice.SYSTEM -> {

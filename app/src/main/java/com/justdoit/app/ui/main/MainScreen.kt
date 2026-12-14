@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -157,7 +158,9 @@ fun MainScreen(
                     FloatingActionButton(
                         onClick = { quickAdd = true },
                         containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        // A white plus in both themes (user's choice): a big icon only needs 3:1
+                        // contrast, and white on the dark theme's blue is 3.1:1.
+                        contentColor = Color.White,
                     ) { Icon(Icons.Filled.Add, contentDescription = "Add task") }
                 }
             },
@@ -246,7 +249,7 @@ private fun TaskList(
         state.groups.forEach { (group, tasks) ->
             item(key = "header-${group.name}", contentType = "header") {
                 Text(
-                    text = "${group.title}  ${tasks.size}",
+                    text = "${group.title}  ${"%,d".format(tasks.size)}",
                     style = MaterialTheme.typography.titleSmall,
                     color = if (group == DueGroup.OVERDUE) JustDoItTheme.brandColors.overdue else MaterialTheme.colorScheme.primary,
                     modifier = Modifier

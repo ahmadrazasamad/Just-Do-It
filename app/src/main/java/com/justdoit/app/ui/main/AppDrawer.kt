@@ -93,5 +93,5 @@ fun AppDrawer(
 
 @Composable
 private fun Count(count: Int) {
-    if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelLarge)
+    if (count > 0) Text("%,d".format(count), style = MaterialTheme.typography.labelLarge)
 }

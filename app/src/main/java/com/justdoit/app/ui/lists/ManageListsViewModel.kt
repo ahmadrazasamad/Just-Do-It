@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRule
 import com.justdoit.app.data.DataRuleException
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextCheck
 import com.justdoit.app.data.TextRules
@@ -125,10 +126,7 @@ class ManageListsViewModel @Inject constructor(
     }
 
     private fun explain(rule: DataRule): String = when (rule) {
-        DataRule.LIST_NAME_TAKEN -> "There's already a list with that name"
-        DataRule.DEFAULT_LIST_CANNOT_BE_DELETED -> "Make another list the default first"
-        DataRule.BLANK_LIST_NAME -> "Type a name"
         DataRule.LIST_NAME_TOO_LONG -> "Up to ${TextRules.LIST_NAME_MAX} characters"
-        else -> "Couldn't save: ${rule.name.lowercase().replace('_', ' ')}"
+        else -> rule.userMessage()
     }
 }

@@ -10,6 +10,7 @@ import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import com.justdoit.app.data.DataRuleException
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
@@ -142,7 +143,7 @@ class CompletedViewModel @Inject constructor(
             try {
                 block()
             } catch (e: DataRuleException) {
-                _messages.send(UserMessage("Couldn't do that: ${e.rule.name.lowercase().replace('_', ' ')}"))
+                _messages.send(UserMessage(e.rule.userMessage()))
             }
         }
     }

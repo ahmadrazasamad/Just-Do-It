@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.SearchStatus
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextRules
@@ -124,7 +125,7 @@ class SearchViewModel @Inject constructor(
             try {
                 block()
             } catch (e: DataRuleException) {
-                _messages.send(UserMessage("Couldn't do that: ${e.rule.name.lowercase().replace('_', ' ')}"))
+                _messages.send(UserMessage(e.rule.userMessage()))
             }
         }
     }

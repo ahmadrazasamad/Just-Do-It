@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // Brand palette (same values as res/values/colors.xml).
 val BrandCyan = Color(0xFF00E5FF)      // Accents only. Never text on light backgrounds.
-val BrandBlue = Color(0xFF0A70FF)      // Primary: buttons, FAB, links, selected states.
+val BrandBlue = Color(0xFF0A70FF)      // The logo's blue. The themes use the two tones below.
 val BrandNavy = Color(0xFF0B1220)      // Dark-theme background, text on light.
 val BrandOffWhite = Color(0xFFF6F9FC)  // Light-theme background.
 val BrandSlate = Color(0xFF5B6B82)     // Secondary text, completed tasks, metadata (light theme).
@@ -27,6 +27,20 @@ val SlateOnDark = Color(0xFF8E9BB0)
  * used in the dark theme, where it reaches about 6.4:1 on navy.
  */
 val CoralOnLight = Color(0xFFC8293B)
+
+/**
+ * The light theme's primary (buttons, FAB, links, headings, selected states). Brand blue as text
+ * is about 4.2:1 on the off-white background, just under the 4.5:1 minimum; this slightly deeper
+ * blue reaches about 4.9:1 there (5.1:1 on white), and white on it about 5.1:1.
+ */
+val BlueOnLight = Color(0xFF0066EB)
+
+/**
+ * The dark theme's primary. Brand blue on the navy cards is only about 3.9:1, so the dark theme
+ * uses this lighter blue (about 5.5:1 on cards, 6:1 on the background), with navy text and icons
+ * on top of it (about 6:1), as Material dark themes do.
+ */
+val BlueOnDark = Color(0xFF4791FF)
 
 /** Main text on dark backgrounds. */
 val TextOnDark = Color(0xFFE8EDF5)
