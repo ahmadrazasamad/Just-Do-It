@@ -6,14 +6,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.backup.BackupData
 import com.justdoit.app.backup.BackupFileException
+import com.justdoit.app.backup.BackupJobs
 import com.justdoit.app.backup.BackupManager
 import com.justdoit.app.backup.BackupOutcome
 import com.justdoit.app.backup.BackupStore
 import com.justdoit.app.backup.ImportMode
 import com.justdoit.app.backup.ImportReport
 import com.justdoit.app.backup.SafetyBackupException
+import com.justdoit.app.data.DataRuleException
 import com.justdoit.app.data.TimeSource
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.ui.common.UserMessage
+import com.justdoit.app.ui.common.UserMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -51,6 +56,8 @@ class BackupViewModel @Inject constructor(
     private val store: BackupStore,
     private val settings: SettingsStore,
     private val time: TimeSource,
+    private val jobs: BackupJobs,
+    shared: UserMessages,
 ) : ViewModel() {
 
     private val folderName = MutableStateFlow<String?>(null)
@@ -65,16 +72,14 @@ class BackupViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackupUi())
 
-    private val _busy = MutableStateFlow<String?>(null)
-
-    /** What's running ("Backing up…"), or null. Buttons wait while something runs. */
-    val busy: StateFlow<String?> = _busy.asStateFlow()
+    /** What's running ("Backing up…"), or null. Buttons wait while something runs, even after leaving Settings. */
+    val busy: StateFlow<String?> = jobs.busy
 
     private val _pending = MutableStateFlow<PendingImport?>(null)
     val pendingImport: StateFlow<PendingImport?> = _pending.asStateFlow()
 
-    private val _messages = Channel<String>(Channel.BUFFERED)
-    val messages: Flow<String> = _messages.receiveAsFlow()
+    /** Results and problems (see [BackupJobs]), and messages from other screens waiting to be shown. */
+    val messages: Flow<UserMessage> = shared.messages
 
     /** Activities to open (the share sheet). */
     private val _launch = Channel<Intent>(Channel.BUFFERED)
@@ -108,7 +113,7 @@ class BackupViewModel @Inject constructor(
     fun backUpNow() = run("Backing up…") { report(manager.backUp()) }
 
     private suspend fun report(outcome: BackupOutcome) {
-        _messages.send(
+        jobs.say(
             when (outcome) {
                 is BackupOutcome.Written -> "Backed up: ${outcome.name}"
                 is BackupOutcome.Unchanged -> "Nothing changed since the last backup, so no new copy was needed"
@@ -119,10 +124,23 @@ class BackupViewModel @Inject constructor(
         )
     }
 
-    fun share() = run("Preparing…") {
+    /** Undo on a message from another screen that shows up here. */
+    fun undo(message: UserMessage) {
+        val undo = message.undo ?: return
+        viewModelScope.launch {
+            try {
+                undo()
+            } catch (e: DataRuleException) {
+                jobs.say(e.rule.userMessage())
+            }
+        }
+    }
+
+    // Reading only: nothing to finish if Settings is closed meanwhile, so it runs in this screen's scope.
+    fun share() = jobs.run("Preparing…", viewModelScope) {
         val intent = manager.shareLatest()
         if (intent == null) {
-            _messages.send(if (settings.backupNow().folderUri == null) "Pick a backup folder first" else "There's no backup to share yet. Tap \"Back up now\".")
+            jobs.say(if (settings.backupNow().folderUri == null) "Pick a backup folder first" else "There's no backup to share yet. Tap \"Back up now\".")
         } else {
             _launch.send(intent)
         }
@@ -134,16 +152,16 @@ class BackupViewModel @Inject constructor(
 
     fun exportJson(target: Uri) = run("Exporting…") {
         manager.exportJson(target)
-        _messages.send("Exported. You can import this file later.")
+        jobs.say("Exported. You can import this file later.")
     }
 
     fun exportCsv(target: Uri) = run("Exporting…") {
         manager.exportCsv(target)
-        _messages.send("Exported for Excel and Google Sheets")
+        jobs.say("Exported for Excel and Google Sheets")
     }
 
     /** Reads and checks the picked file first; nothing changes until Merge or Replace is chosen. */
-    fun pickImport(source: Uri) = run("Reading the backup…") {
+    fun pickImport(source: Uri) = jobs.run("Reading the backup…", viewModelScope) {
         try {
             val data = manager.read(source)
             val snapshot = store.snapshot()
@@ -154,7 +172,7 @@ class BackupViewModel @Inject constructor(
                 phoneTasks = snapshot.tasks.size,
             )
         } catch (e: BackupFileException) {
-            _messages.send(e.message ?: "This file can't be imported")
+            jobs.say(e.message ?: "This file can't be imported")
         }
     }
 
@@ -167,9 +185,9 @@ class BackupViewModel @Inject constructor(
         _pending.value = null
         run(if (mode == ImportMode.MERGE) "Merging…" else "Saving a safety copy, then replacing…") {
             try {
-                _messages.send(describe(manager.importBackup(pending.data, mode)))
+                jobs.say(describe(manager.importBackup(pending.data, mode)))
             } catch (e: SafetyBackupException) {
-                _messages.send(e.message ?: "Nothing was replaced")
+                jobs.say(e.message ?: "Nothing was replaced")
             }
         }
     }
@@ -193,18 +211,6 @@ class BackupViewModel @Inject constructor(
 
     private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
 
-    /** Runs one backup action at a time, showing [label] meanwhile; unexpected errors become a message. */
-    private fun run(label: String, block: suspend () -> Unit) {
-        if (_busy.value != null) return
-        _busy.value = label
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (e: Exception) {
-                _messages.send("Something went wrong: ${e.message ?: e.javaClass.simpleName}")
-            } finally {
-                _busy.value = null
-            }
-        }
-    }
+    /** Runs an action that writes or changes data in the app's scope (see [BackupJobs]). */
+    private fun run(label: String, block: suspend () -> Unit) = jobs.run(label, block = block)
 }

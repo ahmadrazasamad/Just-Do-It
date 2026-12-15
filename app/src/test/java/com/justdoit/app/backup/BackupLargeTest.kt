@@ -9,7 +9,6 @@ import com.justdoit.app.data.db.JustDoItDatabase
 import com.justdoit.app.data.db.entity.TaskEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,15 +19,16 @@ import java.time.LocalTime
 import java.util.UUID
 
 /**
- * The 20,000-task test for backups: exporting, importing (Replace and Merge) and CSV all finish,
- * keep every task, and stay reasonably quick. (Times are on the PC, so the limits are loose; they
- * catch something going badly wrong, such as a step that slows down with every task.)
+ * The 20,000-task test for backups: exporting, importing (Replace and Merge) and CSV all finish
+ * and keep every task. Each step's time is printed for comparison, but not checked against a
+ * fixed limit: on a busy PC a step can take much longer without anything being wrong (QA-006).
+ * Speed with 20,000 tasks is checked on the phone instead.
  */
 @RunWith(RobolectricTestRunner::class)
 class BackupLargeTest : DbTestBase() {
 
     @Test
-    fun `20,000 tasks export and import back, quickly`() = runBlocking {
+    fun `20,000 tasks export and import back`() = runBlocking {
         val lists = repo.getLists()
         val start = LocalDate.parse("2026-01-01")
         val batches = List(50) { UUID.randomUUID().toString() }
@@ -78,7 +78,6 @@ class BackupLargeTest : DbTestBase() {
             assertEquals(COUNT, other.taskDao().getAll().size)
 
             println("20,000 tasks: one-by-one fill $fillMs ms, JSON ${json.size / 1024} KB in $exportMs ms, CSV $csvMs ms, replace $replaceMs ms, merge (same) $mergeMs ms, merge (new) $mergeNewMs ms")
-            listOf(exportMs, csvMs, replaceMs, mergeMs, mergeNewMs).forEach { assertTrue("A step took $it ms", it < LIMIT_MS) }
         } finally {
             other.close()
         }
@@ -92,6 +91,5 @@ class BackupLargeTest : DbTestBase() {
 
     private companion object {
         const val COUNT = 20_000
-        const val LIMIT_MS = 30_000L
     }
 }

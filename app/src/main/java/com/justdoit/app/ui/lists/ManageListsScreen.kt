@@ -56,7 +56,10 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,6 +97,11 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { creating = true },
+                // A label and role of its own: without them TalkBack couldn't focus it (QA-011).
+                modifier = Modifier.semantics {
+                    contentDescription = "New list"
+                    role = Role.Button
+                },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("New list") },
                 containerColor = MaterialTheme.colorScheme.primary,

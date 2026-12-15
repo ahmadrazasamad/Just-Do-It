@@ -190,4 +190,44 @@ class EditTaskViewModelTest : DbTestBase() {
         assertEquals("Gym session", saved.title)
         assertNotNull("Still completed", saved.completedAt)
     }
+
+    @Test
+    fun saveWithNoChangesKeepsUpdatedAt() = runBlocking {
+        val task = repo.addTask(draft(title = "Water the plants"))
+        val before = repo.getTask(task.id)!!.updatedAt
+        time.advanceMinutes(30) // a write now would give a later updated_at
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id))
+        withTimeout(5_000) { vm.loaded.first { it } }
+
+        vm.save()
+        withTimeout(5_000) { vm.closed.first { it } }
+
+        assertEquals("Untouched: updated_at stays", before, repo.getTask(task.id)!!.updatedAt)
+    }
+
+    @Test
+    fun restoredAfterProcessDeathSaveUpdatesInsteadOfAddingACopy() = runBlocking {
+        val task = repo.addTask(draft(title = "Call the plumber"))
+        // What SavedStateHandle holds when Android recreates the screen: the task id and the
+        // form as it was, with an unsaved change to the title.
+        val initial = EditForm(
+            title = "Call the plumber", listId = task.listId, date = task.dueDate, time = task.dueTime,
+        )
+        val typed = initial.copy(title = "Call the plumber again")
+        val vm = viewModel(
+            mapOf(
+                EditTaskViewModel.ARG_TASK_ID to task.id,
+                "form" to EditFormState.of(typed),
+                "initialForm" to EditFormState.of(initial),
+            ),
+        )
+        vm.save() // straight away: until the task has been read again, Save does nothing
+        withTimeout(5_000) { vm.loaded.first { it } }
+        assertEquals("The typed text is kept", "Call the plumber again", vm.form.value.title)
+        if (!vm.closed.value) vm.save()
+        withTimeout(5_000) { vm.closed.first { it } }
+
+        assertEquals(listOf("Call the plumber again"), activeTitles())
+        assertEquals(1L, longQuery("SELECT COUNT(*) FROM tasks"))
+    }
 }

@@ -30,8 +30,12 @@ class ReminderSchedulerTest : DbTestBase() {
         return ReminderScheduler(context, repo, SettingsStore(context), notifications, time)
     }
 
-    /** Task alarms set (the summary alarm is always one more). */
-    private fun taskAlarms(): Int = alarms.scheduledAlarms.size - 1
+    /**
+     * Task reminder alarms set, counted by what they are (not "all alarms minus the summary"),
+     * so the count doesn't depend on any other alarm being there.
+     */
+    private fun taskAlarms(): Int =
+        alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == ReminderReceiver.ACTION_FIRE }
 
     @Test
     fun onlyFutureActiveTasksGetAnAlarm() = runBlocking {

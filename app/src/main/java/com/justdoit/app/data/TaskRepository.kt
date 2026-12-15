@@ -297,9 +297,14 @@ class TaskRepository @Inject constructor(
         }
     }
 
-    /** "Snooze" on the notification (user action). */
+    /**
+     * "Snooze" on the notification (user action). Like Done, it does nothing to a task that's
+     * already completed (and a task in Trash or deleted is refused), so a late tap on an old
+     * notification can't change a finished task.
+     */
     suspend fun snoozeTask(taskId: Long, untilMillis: Long): TaskEntity = db.withTransaction {
         val task = taskNotInTrash(taskId)
+        if (task.isCompleted) return@withTransaction task
         task.copy(snoozedUntil = untilMillis, updatedAt = time.nowMillis()).also { tasks.update(it) }
     }
 

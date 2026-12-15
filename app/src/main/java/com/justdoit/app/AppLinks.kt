@@ -2,6 +2,7 @@ package com.justdoit.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,17 +60,25 @@ class AppLinks @Inject constructor() {
         private const val EXTRA_SHARE_BACKUP = "com.justdoit.app.extra.SHARE_BACKUP"
         private const val EXTRA_QUICK_ADD = "com.justdoit.app.extra.QUICK_ADD"
 
-        fun openTask(context: Context, taskId: Long): Intent = activity(context).putExtra(EXTRA_TASK_ID, taskId)
+        fun openTask(context: Context, taskId: Long): Intent =
+            activity(context, "task/$taskId").putExtra(EXTRA_TASK_ID, taskId)
 
         /** All Tasks (the daily summary, and the widget's title). */
-        fun overdue(context: Context): Intent = activity(context).putExtra(EXTRA_OVERDUE, true)
+        fun overdue(context: Context): Intent = activity(context, "all-tasks").putExtra(EXTRA_OVERDUE, true)
 
-        fun quickAdd(context: Context): Intent = activity(context).putExtra(EXTRA_QUICK_ADD, true)
+        fun quickAdd(context: Context): Intent = activity(context, "quick-add").putExtra(EXTRA_QUICK_ADD, true)
 
-        fun shareBackup(context: Context): Intent = activity(context).putExtra(EXTRA_SHARE_BACKUP, true)
+        fun shareBackup(context: Context): Intent = activity(context, "share-backup").putExtra(EXTRA_SHARE_BACKUP, true)
 
-        private fun activity(context: Context): Intent =
+        /**
+         * Each link gets its own data URI (justdoit://task/12, justdoit://all-tasks…). Android tells
+         * PendingIntents apart by the intent (action, data, component), not by its extras, so
+         * without it a task reminder, the daily summary and the backup reminder could share one
+         * and open each other's screen. The activity reads the extras; the URI only keeps them apart.
+         */
+        private fun activity(context: Context, path: String): Intent =
             Intent(context, MainActivity::class.java)
+                .setData(Uri.parse("justdoit://$path"))
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

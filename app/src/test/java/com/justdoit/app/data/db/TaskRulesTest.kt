@@ -265,6 +265,21 @@ class TaskRulesTest : DbTestBase() {
         }
     }
 
+    @Test
+    fun `snooze on a completed task does nothing, like Done`() = runBlocking {
+        val task = repo.addTask(draft(title = "Pay rent"))
+        repo.completeTask(task.id)
+        val before = repo.getTask(task.id)!!
+        time.advanceMinutes(5)
+
+        repo.snoozeTask(task.id, time.now + 600_000)
+
+        val after = repo.getTask(task.id)!!
+        assertNull(after.snoozedUntil)
+        assertEquals(before.updatedAt, after.updatedAt)
+        assertEquals(before, after)
+    }
+
     private fun longQueryOrNull(query: String): Long? =
         sql.query(query).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
 }

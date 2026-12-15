@@ -7,7 +7,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.AppLink
 import com.justdoit.app.AppLinks
@@ -34,8 +36,8 @@ import com.justdoit.app.ui.trash.TrashScreen
 
 /**
  * The app's screens. The back stack is saved, so it survives Android killing the app.
- * Closing a screen pops it only while it's still on top ([closeIfOnTop]), so a quick double tap
- * can't close two screens.
+ * A screen opens another, or closes, only while it's still on top ([openFrom], [closeIfOnTop]),
+ * so a quick double tap opens or closes one screen, never two.
  */
 private object Routes {
     const val MAIN = "main"
@@ -64,20 +66,31 @@ private object Routes {
 
 @Composable
 fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavController()) {
+    // The Edit screens on the back stack, so a link can tell whether one holds unsaved changes.
+    val editors = remember { mutableMapOf<String, EditTaskViewModel>() }
+
     // A tapped reminder opens its task; the daily summary goes back to the main screen, which
-    // then shows All Tasks (see the MAIN destination).
+    // then shows All Tasks (see the MAIN destination). Unsaved edits are never thrown away: see
+    // [clearForLink].
     val link by links.pending.collectAsStateWithLifecycle()
     LaunchedEffect(link) {
         when (val l = link) {
             is AppLink.OpenTask -> {
-                navController.navigate(Routes.editTask(l.taskId)) { popUpTo(Routes.MAIN) }
+                // Already editing that task: stay there, with whatever was typed.
+                if (!navController.isEditing(l.taskId)) {
+                    navController.clearForLink(editors)
+                    if (!navController.isEditing(l.taskId)) navController.navigate(Routes.editTask(l.taskId))
+                }
                 links.consume(l)
             }
-            AppLink.Overdue, AppLink.QuickAdd -> navController.popBackStack(Routes.MAIN, inclusive = false)
+            AppLink.Overdue, AppLink.QuickAdd -> {
+                // With an unsaved edit kept, All Tasks opens on top of it (Back returns to it).
+                if (navController.clearForLink(editors) != null) navController.navigate(Routes.MAIN)
+            }
             // Settings shares the backup, then marks the link handled.
-            AppLink.ShareBackup -> navController.navigate(Routes.SETTINGS) {
-                popUpTo(Routes.MAIN)
-                launchSingleTop = true
+            AppLink.ShareBackup -> {
+                navController.clearForLink(editors)
+                navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
             }
             null -> Unit
         }
@@ -98,7 +111,7 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
         predictivePopEnterTransition = { slideInHorizontally(motion()) { -it / 4 } },
         predictivePopExitTransition = { slideOutHorizontally(motion()) { it } },
     ) {
-        composable(Routes.MAIN) {
+        composable(Routes.MAIN) { entry ->
             val viewModel: MainViewModel = hiltViewModel()
             LaunchedEffect(link) {
                 if (link == AppLink.Overdue) {
@@ -110,13 +123,13 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
             }
             MainScreen(
                 viewModel = viewModel,
-                onOpenTask = { navController.navigate(Routes.editTask(it)) },
-                onExpandQuickAdd = { navController.navigate(Routes.newTask(it)) },
-                onManageLists = { navController.navigate(Routes.LISTS) },
-                onSettings = { navController.navigate(Routes.SETTINGS) },
-                onCompleted = { navController.navigate(Routes.COMPLETED) },
-                onTrash = { navController.navigate(Routes.TRASH) },
-                onSearch = { navController.navigate(Routes.SEARCH) },
+                onOpenTask = { navController.openFrom(entry, Routes.editTask(it)) },
+                onExpandQuickAdd = { navController.openFrom(entry, Routes.newTask(it)) },
+                onManageLists = { navController.openFrom(entry, Routes.LISTS) },
+                onSettings = { navController.openFrom(entry, Routes.SETTINGS) },
+                onCompleted = { navController.openFrom(entry, Routes.COMPLETED) },
+                onTrash = { navController.openFrom(entry, Routes.TRASH) },
+                onSearch = { navController.openFrom(entry, Routes.SEARCH) },
                 openQuickAdd = link == AppLink.QuickAdd,
                 onQuickAddOpened = { links.consume(AppLink.QuickAdd) },
             )
@@ -131,10 +144,12 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 navArgument(EditTaskViewModel.ARG_TIME) { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { entry ->
+            val viewModel: EditTaskViewModel = hiltViewModel()
+            SideEffect { editors[entry.id] = viewModel }
             // Closing goes back to where the task was opened from (main screen, Completed or Search).
-            EditTaskScreen(viewModel = hiltViewModel(), onClose = { navController.closeIfOnTop(entry) })
+            EditTaskScreen(viewModel = viewModel, onClose = { navController.closeIfOnTop(entry) })
         }
-        composable(Routes.SETTINGS) {
+        composable(Routes.SETTINGS) { entry ->
             val backup: BackupViewModel = hiltViewModel()
             // The monthly backup reminder's tap: open the share sheet for the latest backup.
             LaunchedEffect(link) {
@@ -147,15 +162,15 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
                 viewModel = hiltViewModel(),
                 backup = backup,
                 onBack = { navController.popBackStack(Routes.MAIN, inclusive = false) },
-                onBatteryHelp = { navController.navigate(Routes.BATTERY) },
-                onTrash = { navController.navigate(Routes.TRASH) },
+                onBatteryHelp = { navController.openFrom(entry, Routes.BATTERY) },
+                onTrash = { navController.openFrom(entry, Routes.TRASH) },
             )
         }
         composable(Routes.COMPLETED) { entry ->
             CompletedScreen(
                 viewModel = hiltViewModel(),
                 onBack = { navController.closeIfOnTop(entry) },
-                onOpenTask = { navController.navigate(Routes.editTask(it)) },
+                onOpenTask = { navController.openFrom(entry, Routes.editTask(it)) },
             )
         }
         composable(Routes.TRASH) { entry ->
@@ -165,7 +180,7 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
             SearchScreen(
                 viewModel = hiltViewModel(),
                 onBack = { navController.closeIfOnTop(entry) },
-                onOpenTask = { navController.navigate(Routes.editTask(it)) },
+                onOpenTask = { navController.openFrom(entry, Routes.editTask(it)) },
             )
         }
         composable(Routes.BATTERY) { entry ->
@@ -182,4 +197,37 @@ private fun <T> motion() = tween<T>(durationMillis = 300, easing = FastOutSlowIn
 /** Pops [entry] only if it's the screen on top, so a second tap or a late call does nothing. */
 private fun NavHostController.closeIfOnTop(entry: NavBackStackEntry) {
     if (currentBackStackEntry?.id == entry.id) popBackStack()
+}
+
+/**
+ * Opens [route] from [from] only while [from] is the screen on top. After the first tap the new
+ * screen is on top at once (even while it's still sliding in), so a second tap does nothing.
+ */
+private fun NavHostController.openFrom(from: NavBackStackEntry, route: String) {
+    if (currentBackStackEntry?.id == from.id) navigate(route)
+}
+
+/** True if the screen on top is the Edit screen of task [taskId]. */
+private fun NavHostController.isEditing(taskId: Long): Boolean {
+    val top = currentBackStackEntry ?: return false
+    return top.destination.route == Routes.TASK && top.arguments?.getLong(EditTaskViewModel.ARG_TASK_ID) == taskId
+}
+
+/**
+ * Before a link (notification or widget) opens its screen: closes the screens above the main
+ * screen, except an Edit screen with unsaved changes. The highest such Edit screen stays, and
+ * the link's screen then opens on top of it, so Back returns to the unsaved edit. An Edit screen
+ * whose state isn't known (Android killed the app and it hasn't been shown since) counts as
+ * unsaved, to be safe. Returns the Edit screen kept, or null.
+ */
+private fun NavHostController.clearForLink(editors: MutableMap<String, EditTaskViewModel>): NavBackStackEntry? {
+    val stack = currentBackStack.value
+    editors.keys.retainAll(stack.map { it.id }.toSet())
+    val keep = stack.lastOrNull { it.destination.route == Routes.TASK && editors[it.id]?.hasChanges != false }
+    if (keep == null) {
+        popBackStack(Routes.MAIN, inclusive = false)
+    } else {
+        while (currentBackStackEntry?.id != keep.id && popBackStack()) Unit
+    }
+    return keep
 }

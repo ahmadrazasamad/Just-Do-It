@@ -91,7 +91,15 @@ class EditTaskViewModel @Inject constructor(
     /** The form as first loaded, to ask before discarding changes. */
     private var initial: EditForm = savedState.get<EditFormState>(KEY_INITIAL)?.toForm() ?: _form.value
 
-    private val _loaded = MutableStateFlow(savedState.contains(KEY_FORM))
+    /** True when the form was restored after Android killed the app (typed text kept). */
+    private val restored = savedState.contains(KEY_FORM)
+
+    /**
+     * True once the screen can be used. For an existing task that's only after the task has been
+     * read again, even when the form was restored after Android killed the app: until then Save
+     * would have no task to update and could add a duplicate.
+     */
+    private val _loaded = MutableStateFlow(restored && taskId == null)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     /** True once saved or deleted: the screen closes. */
@@ -107,7 +115,6 @@ class EditTaskViewModel @Inject constructor(
 
     private var task: TaskEntity? = null
 
-
     val hasChanges: Boolean get() = _form.value != initial
 
     init {
@@ -119,7 +126,7 @@ class EditTaskViewModel @Inject constructor(
                     return@launch
                 }
                 task = existing
-                if (!_loaded.value) {
+                if (!restored) {
                     val form = EditForm(
                         title = existing.title,
                         note = existing.note.orEmpty(),
@@ -132,7 +139,7 @@ class EditTaskViewModel @Inject constructor(
                     )
                     start(form, initialForm = form)
                 }
-            } else if (!_loaded.value) {
+            } else if (!restored) {
                 val listId = savedState.get<Long>(ARG_LIST_ID)?.takeIf { it >= 0 } ?: repo.getDefaultList()?.id ?: -1
                 val today = time.today()
                 val blank = EditForm(listId = listId, date = today)
@@ -164,6 +171,15 @@ class EditTaskViewModel @Inject constructor(
     fun save() {
         val f = _form.value
         if (_busy.value || !_loaded.value || f.hint != null) return
+        // An existing task not read yet: never fall through to adding it as a new one.
+        if (taskId != null && task == null) return
+        // Nothing changed: close without writing, so the task stays "untouched" (updated_at kept),
+        // which matters when un-completing removes an untouched next occurrence.
+        if (task != null && !hasChanges) {
+            _busy.value = true
+            _closed.value = true
+            return
+        }
         val draft = f.toDraft() ?: return
         _busy.value = true // set before launching: a second tap in the same frame sees it
         viewModelScope.launch {

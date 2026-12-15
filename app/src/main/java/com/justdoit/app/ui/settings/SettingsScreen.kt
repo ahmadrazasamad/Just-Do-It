@@ -71,6 +71,7 @@ import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.data.settings.SummarySettings
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogTime
+import com.justdoit.app.ui.common.ShowMessages
 import com.justdoit.app.ui.common.openNotificationSettings
 import com.justdoit.app.ui.common.rememberBatteryUnrestricted
 import com.justdoit.app.ui.common.rememberDueFormat
@@ -157,7 +158,7 @@ fun SettingsScreen(
     var pickDefault by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(backup) { backup.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
+    ShowMessages(backup.messages, snackbar, backup::undo)
     LaunchedEffect(backup) {
         backup.launch.collect { intent ->
             try {
