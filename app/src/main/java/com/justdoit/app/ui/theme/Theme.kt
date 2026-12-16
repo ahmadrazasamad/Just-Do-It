@@ -104,8 +104,13 @@ data class BrandColors(
     val logoMark: Color,
     /** Cyan accent: completed-checkbox fill, ring motifs, highlights. Not for text on light. */
     val accent: Color,
-    /** Overdue dates (text). */
+    /** Overdue dates and delete actions (text). */
     val overdue: Color,
+    /** Warnings (text and icons). Never coral: that's for overdue and delete only. */
+    val warning: Color,
+    /** Behind a warning banner, and the text on it. */
+    val warningContainer: Color,
+    val onWarningContainer: Color,
 )
 
 private val LightBrandColors = BrandColors(
@@ -113,6 +118,9 @@ private val LightBrandColors = BrandColors(
     logoMark = BrandBlue,
     accent = BrandCyan,
     overdue = CoralOnLight,
+    warning = AmberOnLight,
+    warningContainer = AmberContainerLight,
+    onWarningContainer = OnAmberContainerLight,
 )
 
 private val DarkBrandColors = BrandColors(
@@ -120,6 +128,9 @@ private val DarkBrandColors = BrandColors(
     logoMark = Color.White,
     accent = BrandCyan,
     overdue = BrandCoral,
+    warning = AmberOnDark,
+    warningContainer = AmberContainerDark,
+    onWarningContainer = OnAmberContainerDark,
 )
 
 private val LocalBrandColors = staticCompositionLocalOf { LightBrandColors }

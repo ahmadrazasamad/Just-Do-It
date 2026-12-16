@@ -2,6 +2,8 @@ package com.justdoit.app.trash
 
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.ui.common.countOf
+import com.justdoit.app.ui.common.number
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -13,11 +15,11 @@ import javax.inject.Singleton
 object TrashTexts {
     private val KEEP_DAYS = TaskRepository.TRASH_KEEP_DAYS
 
-    /** Added to "Moved to Trash" when Trash empties itself: " · deleted for good in 30 days". */
-    fun movedSuffix(autoEmpty: Boolean): String = if (autoEmpty) " · deleted for good in $KEEP_DAYS days" else ""
+    /** Added to "Moved to Trash" when Trash empties itself: " · permanently deleted in 30 days". */
+    fun movedSuffix(autoEmpty: Boolean): String = if (autoEmpty) " · permanently deleted in $KEEP_DAYS days" else ""
 
-    /** For confirmations: "Trash deletes them for good after 30 days." (nothing when set to Never). */
-    fun afterDays(autoEmpty: Boolean): String = if (autoEmpty) " Trash deletes items for good after $KEEP_DAYS days." else ""
+    /** For confirmations: " Items in Trash are permanently deleted after 30 days." (nothing when set to Never). */
+    fun afterDays(autoEmpty: Boolean): String = if (autoEmpty) " Items in Trash are permanently deleted after $KEEP_DAYS days." else ""
 
     /**
      * The countdown on an item in Trash, counted in calendar days:
@@ -49,20 +51,20 @@ object TrashTexts {
  */
 fun deleteForeverText(tasks: Int, completed: Int, lists: Int = 0): String {
     val parts = buildString {
-        append(if (tasks == 1) "1 task" else "$tasks tasks")
+        append(countOf(tasks, "task"))
         append(
             when {
                 tasks == 0 -> ""
                 completed == 0 -> " (none completed)"
                 completed == tasks && tasks == 1 -> " (completed)"
                 completed == tasks -> " (all completed)"
-                else -> ", including $completed completed"
+                else -> ", including ${number(completed)} completed"
             },
         )
         if (lists > 0) {
             // "12 tasks, including 3 completed, and 1 list" needs the comma; "4 tasks (all completed) and 2 lists" doesn't.
             if (tasks > 0 && completed in 1 until tasks) append(",")
-            append(if (lists == 1) " and 1 list" else " and $lists lists")
+            append(" and ${countOf(lists, "list")}")
         }
     }
     return "Permanently deletes $parts. This can't be undone."
@@ -73,6 +75,6 @@ fun deleteForeverText(tasks: Int, completed: Int, lists: Int = 0): String {
 class TrashNotice @Inject constructor(private val settings: SettingsStore) {
     val autoEmpty = settings.trashAutoEmpty
 
-    /** "Moved to Trash" → "Moved to Trash · deleted for good in 30 days" (unless set to Never). */
+    /** "Moved to Trash" → "Moved to Trash · permanently deleted in 30 days" (unless set to Never). */
     suspend fun moved(text: String): String = text + TrashTexts.movedSuffix(settings.trashAutoEmptyNow())
 }

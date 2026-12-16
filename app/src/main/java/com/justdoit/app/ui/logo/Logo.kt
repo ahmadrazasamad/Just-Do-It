@@ -22,25 +22,6 @@ internal object LogoShapes {
 }
 
 /**
- * The logo icon (ring + check mark), drawn from the SVG shapes with theme colors.
- * Give it a width or height; it keeps its square shape.
- */
-@Composable
-fun LogoIcon(modifier: Modifier = Modifier, contentDescription: String? = "JUST DO IT logo") {
-    val colors = JustDoItTheme.brandColors
-    Canvas(
-        modifier
-            .aspectRatio(1f)
-            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
-    ) {
-        scale(size.width / LogoPaths.ICON_SIZE, pivot = Offset.Zero) {
-            drawPath(LogoShapes.ring, colors.logoRing)
-            drawPath(LogoShapes.mark, colors.logoMark)
-        }
-    }
-}
-
-/**
  * The full logo (icon + "JUST DO IT"), drawn from the SVG shapes with theme colors.
  * Give it a width or height; it keeps the logo's proportions.
  */

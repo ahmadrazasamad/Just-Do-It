@@ -34,7 +34,7 @@ class NotificationAccess(val enabled: Boolean, val turnOn: () -> Unit)
  * showing the dialog, and when notifications are switched off there, only settings can help).
  */
 @Composable
-fun rememberNotificationAccess(settings: SettingsStore, onAnswered: () -> Unit = {}): NotificationAccess {
+fun rememberNotificationAccess(settings: SettingsStore): NotificationAccess {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -44,7 +44,6 @@ fun rememberNotificationAccess(settings: SettingsStore, onAnswered: () -> Unit =
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         enabled = check()
-        onAnswered()
     }
     val turnOn: () -> Unit = {
         scope.launch {
@@ -59,7 +58,6 @@ fun rememberNotificationAccess(settings: SettingsStore, onAnswered: () -> Unit =
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 openNotificationSettings(context)
-                onAnswered()
             }
         }
     }

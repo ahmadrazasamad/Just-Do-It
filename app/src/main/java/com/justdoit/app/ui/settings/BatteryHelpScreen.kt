@@ -66,7 +66,7 @@ fun BatteryHelpScreen(onBack: () -> Unit) {
                     Icon(
                         if (unrestricted) Icons.Filled.CheckCircle else AppIcons.BatteryAlert,
                         contentDescription = null,
-                        tint = if (unrestricted) MaterialTheme.colorScheme.primary else JustDoItTheme.brandColors.overdue,
+                        tint = if (unrestricted) MaterialTheme.colorScheme.primary else JustDoItTheme.brandColors.warning,
                     )
                     Column(Modifier.padding(start = 16.dp)) {
                         Text(

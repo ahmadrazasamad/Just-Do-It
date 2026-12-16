@@ -73,8 +73,13 @@ class SplashViewModel : ViewModel() {
         if (startNanos == null) startNanos = nowNanos
     }
 
+    /**
+     * A tap skips to the fade-out. A tap once the fade has already begun is ignored (it would
+     * restart the fade, and the splash would jump back to fully visible).
+     */
     fun skip(nowNanos: Long) {
-        if (startNanos != null && skipNanos == null) skipNanos = nowNanos
+        val start = startNanos ?: return
+        if (skipNanos == null && nowNanos < start + SplashTimeline.NANOS_UNTIL_FADE) skipNanos = nowNanos
     }
 
     fun finish() {

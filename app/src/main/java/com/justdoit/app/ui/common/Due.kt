@@ -2,9 +2,13 @@ package com.justdoit.app.ui.common
 
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.justdoit.app.data.db.entity.TaskEntity
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -47,7 +51,7 @@ object DueGroups {
  * Formats due dates and times for the screen. Times follow the phone's 12/24-hour setting.
  * Dates look like "Sat 31 Jan", with the year added when it isn't this year.
  */
-class DueFormat(private val is24Hour: Boolean, private val locale: Locale) {
+class DueFormat(private val is24Hour: Boolean, val locale: Locale) {
     private val time24 = DateTimeFormatter.ofPattern("HH:mm", locale)
     private val time12 = DateTimeFormatter.ofPattern("h:mm a", locale)
     private val dateThisYear = DateTimeFormatter.ofPattern("EEE d MMM", locale)
@@ -93,12 +97,20 @@ class DueFormat(private val is24Hour: Boolean, private val locale: Locale) {
     }
 }
 
-/** A [DueFormat] for the phone's current 12/24-hour setting and language. */
+/**
+ * A [DueFormat] for the phone's current 12/24-hour setting and language. A change of the 12/24-hour
+ * setting isn't a configuration change, so it's read again whenever the screen resumes (the
+ * setting can only change while the app is in the background).
+ */
 @Composable
 fun rememberDueFormat(): DueFormat {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val is24Hour = DateFormat.is24HourFormat(context)
-    val locale = configuration.locales[0] ?: Locale.getDefault()
+    var is24Hour by remember { mutableStateOf(DateFormat.is24HourFormat(context)) }
+    LifecycleResumeEffect(context) {
+        is24Hour = DateFormat.is24HourFormat(context)
+        onPauseOrDispose { }
+    }
+    val locale: Locale = configuration.locales[0]
     return remember(is24Hour, locale) { DueFormat(is24Hour, locale) }
 }

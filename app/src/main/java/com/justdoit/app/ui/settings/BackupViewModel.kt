@@ -15,10 +15,12 @@ import com.justdoit.app.backup.ImportReport
 import com.justdoit.app.backup.SafetyBackupException
 import com.justdoit.app.data.DataRuleException
 import com.justdoit.app.data.TimeSource
-import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.ui.common.UserMessage
 import com.justdoit.app.ui.common.UserMessages
+import com.justdoit.app.ui.common.countOf
+import com.justdoit.app.ui.common.number
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -195,21 +197,19 @@ class BackupViewModel @Inject constructor(
     private fun describe(report: ImportReport): String {
         val r = report.result
         return when (report.mode) {
-            ImportMode.REPLACE -> "Replaced: ${count(r.listsAdded, "list")} and ${count(r.tasksAdded, "task")}. " +
+            ImportMode.REPLACE -> "Replaced: ${countOf(r.listsAdded, "list")} and ${countOf(r.tasksAdded, "task")}. " +
                 "Safety copy: ${report.safetyBackup}"
             ImportMode.MERGE -> {
                 val parts = listOfNotNull(
-                    r.listsAdded.takeIf { it > 0 }?.let { "${count(it, "list")} added" },
-                    r.listsCombined.takeIf { it > 0 }?.let { "${count(it, "list")} combined" },
-                    r.tasksAdded.takeIf { it > 0 }?.let { "${count(it, "task")} added" },
-                    (r.listsUpdated + r.tasksUpdated).takeIf { it > 0 }?.let { "$it updated" },
+                    r.listsAdded.takeIf { it > 0 }?.let { "${countOf(it, "list")} added" },
+                    r.listsCombined.takeIf { it > 0 }?.let { "${countOf(it, "list")} combined" },
+                    r.tasksAdded.takeIf { it > 0 }?.let { "${countOf(it, "task")} added" },
+                    (r.listsUpdated + r.tasksUpdated).takeIf { it > 0 }?.let { "${number(it)} updated" },
                 )
                 if (parts.isEmpty()) "Merged: the phone already had everything in this backup" else "Merged: " + parts.joinToString(", ")
             }
         }
     }
-
-    private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
 
     /** Runs an action that writes or changes data in the app's scope (see [BackupJobs]). */
     private fun run(label: String, block: suspend () -> Unit) = jobs.run(label, block = block)

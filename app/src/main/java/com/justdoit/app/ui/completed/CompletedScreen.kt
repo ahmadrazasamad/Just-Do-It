@@ -1,15 +1,15 @@
 package com.justdoit.app.ui.completed
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -51,7 +51,9 @@ import com.justdoit.app.ui.common.SearchField
 import com.justdoit.app.ui.common.ShowMessages
 import com.justdoit.app.ui.common.TaskCard
 import com.justdoit.app.ui.common.TaskMeta
+import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.common.rememberDueFormat
+import com.justdoit.app.ui.theme.inHeadingFont
 import kotlinx.coroutines.delay
 
 /**
@@ -81,7 +83,7 @@ fun CompletedScreen(viewModel: CompletedViewModel, onBack: () -> Unit, onOpenTas
             if (selectionMode) {
                 TopAppBar(
                     navigationIcon = { IconButton(onClick = viewModel::clearSelection) { Icon(Icons.Filled.Close, contentDescription = "Stop selecting") } },
-                    title = { Text("${selection.size} selected") },
+                    title = { Text("${number(selection.size)} selected") },
                     actions = { IconButton(onClick = viewModel::deleteSelected) { Icon(Icons.Filled.Delete, contentDescription = "Move to Trash") } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 )
@@ -114,7 +116,12 @@ fun CompletedScreen(viewModel: CompletedViewModel, onBack: () -> Unit, onOpenTas
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             AllDoneIllustration(Modifier.widthIn(max = 260.dp).fillMaxWidth())
                             Spacer(Modifier.height(24.dp))
-                            Text("No completed tasks yet", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            val listName = lists.firstOrNull { it.id == listId }?.name
+                            Text(
+                                if (listName == null) "No completed tasks yet" else "No completed tasks in $listName",
+                                style = MaterialTheme.typography.titleMedium.inHeadingFont(),
+                                textAlign = TextAlign.Center,
+                            )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "Tasks you finish are kept here for good, with the day you did them.",
@@ -135,7 +142,7 @@ fun CompletedScreen(viewModel: CompletedViewModel, onBack: () -> Unit, onOpenTas
                         when (val item = items[index]) {
                             is CompletedItem.Day -> Text(
                                 format.date(item.date, today),
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleSmall.inHeadingFont(),
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)
@@ -177,7 +184,8 @@ fun CompletedRow(
     onRestore: () -> Unit,
     modifier: Modifier = Modifier,
     title: @Composable () -> Unit = {
-        Text(task.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Completed titles are slate gray.
+        Text(task.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     },
 ) {
     var restoring by remember(task.id) { mutableStateOf(false) }

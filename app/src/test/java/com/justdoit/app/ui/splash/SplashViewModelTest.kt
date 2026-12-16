@@ -59,4 +59,14 @@ class SplashViewModelTest {
         vm.skip(nowNanos = 30L)
         assertEquals(30L, vm.skipNanos)
     }
+
+    @Test
+    fun `a tap once the fade has begun is ignored`() {
+        val vm = SplashViewModel()
+        vm.start(nowNanos = 0L)
+        vm.skip(nowNanos = SplashTimeline.NANOS_UNTIL_FADE + 1)
+        assertNull(vm.skipNanos)
+        vm.skip(nowNanos = SplashTimeline.NANOS_UNTIL_FADE - 1)
+        assertEquals(SplashTimeline.NANOS_UNTIL_FADE - 1, vm.skipNanos)
+    }
 }

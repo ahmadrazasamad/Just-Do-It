@@ -1,5 +1,6 @@
 package com.justdoit.app.ui.lists
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,11 +69,13 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.db.entity.ListEntity
+import com.justdoit.app.trash.TrashTexts
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.ShowMessages
+import com.justdoit.app.ui.common.countOf
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
-import com.justdoit.app.trash.TrashTexts
+import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.theme.JustDoItTheme
 
 /** Lists: add, rename, reorder (drag the handle), make default, delete. */
@@ -105,7 +108,8 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("New list") },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                // White in both themes, like the main screen's "+" (the owner's choice).
+                contentColor = Color.White,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -159,7 +163,7 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
                     if (pending.counts.total == 0) {
                         "The empty list moves to Trash. You can restore it from Trash."
                     } else {
-                        "Moves $active active and $completed completed ${if (pending.counts.total == 1) "task" else "tasks"} " +
+                        "Moves ${number(active)} active and ${number(completed)} completed ${if (pending.counts.total == 1) "task" else "tasks"} " +
                             "to Trash, together with the list. You can restore them all from Trash with \"Restore list\"."
                     } + TrashTexts.afterDays(trashAutoEmpty),
                 )
@@ -310,7 +314,7 @@ private fun ListRow(
                         }
                     }
                     Text(
-                        text = when (count) { 0 -> "No active tasks"; 1 -> "1 active task"; else -> "$count active tasks" },
+                        text = if (count == 0) "No active tasks" else countOf(count, "active task"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -359,7 +363,8 @@ private fun NameDialog(
                 isError = issue != null && name.isNotEmpty(),
                 supportingText = {
                     Row(Modifier.fillMaxWidth()) {
-                        Text(if (name.isEmpty()) "" else issue.orEmpty(), modifier = Modifier.weight(1f))
+                        // Empty: a short hint why Save is off, like "Type a title" in quick add.
+                        Text(if (name.isEmpty()) "Type a name" else issue.orEmpty(), modifier = Modifier.weight(1f))
                         Text(counterText(name, TextRules.LIST_NAME_MAX))
                     }
                 },

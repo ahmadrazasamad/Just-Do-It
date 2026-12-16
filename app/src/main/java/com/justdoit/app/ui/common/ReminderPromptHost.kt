@@ -16,12 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.reminders.ReminderPrompt
+import com.justdoit.app.ui.theme.JustDoItTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -80,8 +81,9 @@ fun RemindersOffBanner(viewModel: RemindersViewModel = hiltViewModel()) {
     val access = rememberNotificationAccess(viewModel.settings)
     if (!promptShown || access.enabled) return
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        // A warning, in amber: coral is only for overdue dates and deleting.
+        color = JustDoItTheme.brandColors.warningContainer,
+        contentColor = JustDoItTheme.brandColors.onWarningContainer,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {

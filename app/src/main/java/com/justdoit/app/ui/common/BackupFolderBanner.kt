@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.backup.BackupManager
+import com.justdoit.app.ui.theme.JustDoItTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -45,8 +46,9 @@ fun BackupFolderBanner(onFix: () -> Unit, viewModel: BackupFolderViewModel = hil
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.check() }
     if (!lost) return
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        // A warning, in amber: coral is only for overdue dates and deleting.
+        color = JustDoItTheme.brandColors.warningContainer,
+        contentColor = JustDoItTheme.brandColors.onWarningContainer,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {

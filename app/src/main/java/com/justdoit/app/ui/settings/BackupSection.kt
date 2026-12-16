@@ -31,7 +31,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.backup.ImportMode
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DueFormat
+import com.justdoit.app.ui.common.countOf
+import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.theme.JustDoItTheme
+import com.justdoit.app.ui.theme.inHeadingFont
 import java.time.LocalDateTime
 
 /** Settings → Backup: folder, back up now, share, monthly reminder, export and import. */
@@ -67,7 +70,7 @@ fun BackupSection(viewModel: BackupViewModel, format: DueFormat) {
         leadingContent = { Icon(AppIcons.Folder, contentDescription = null) },
         supportingContent = {
             when {
-                ui.folderLost -> Text("The app can't reach this folder any more. Tap to pick it again.", color = JustDoItTheme.brandColors.overdue)
+                ui.folderLost -> Text("The app can't reach this folder any more. Tap to pick it again.", color = JustDoItTheme.brandColors.warning)
                 ui.folderChosen -> Text(ui.folderName ?: "Chosen")
                 else -> Text("Not chosen yet. Tap to pick a folder, e.g. Documents › JustDoIt Backups. Backups there stay if the app is uninstalled.")
             }
@@ -143,14 +146,15 @@ fun BackupSection(viewModel: BackupViewModel, format: DueFormat) {
                 text = {
                     Column {
                         Text(
-                            "The backup$from has ${count(data.lists.size, "list")}: ${data.activeTasks} active, " +
-                                "${data.completedTasks} completed and ${data.trashedTasks} deleted tasks.",
+                            "The backup$from has ${countOf(data.lists.size, "list")} and " +
+                                "${countOf(data.activeTasks + data.completedTasks + data.trashedTasks, "task")}: " +
+                                "${number(data.activeTasks)} active, ${number(data.completedTasks)} completed and ${number(data.trashedTasks)} deleted.",
                         )
                         Spacer(Modifier.size(12.dp))
-                        Text("Merge", style = MaterialTheme.typography.titleSmall)
+                        Text("Merge", style = MaterialTheme.typography.titleSmall.inHeadingFont())
                         Text("Adds what the phone doesn't have. For a task or list on both, the more recently changed one wins. Nothing on the phone is removed.")
                         Spacer(Modifier.size(8.dp))
-                        Text("Replace", style = MaterialTheme.typography.titleSmall)
+                        Text("Replace", style = MaterialTheme.typography.titleSmall.inHeadingFont())
                         Text("Your lists and tasks become exactly the backup's. A safety copy of your current tasks is saved first.")
                     }
                 },
@@ -170,7 +174,7 @@ fun BackupSection(viewModel: BackupViewModel, format: DueFormat) {
                 text = {
                     if (canReplace) {
                         Text(
-                            "Everything on the phone now (${count(import.phoneLists, "list")} and ${count(import.phoneTasks, "task")}, " +
+                            "Everything on the phone now (${countOf(import.phoneLists, "list")} and ${countOf(import.phoneTasks, "task")}, " +
                                 "including completed and Trash) is replaced by the backup$from.\n\n" +
                                 "First, a safety copy is saved in ${ui.folderName ?: "the backup folder"} as \"JustDoIt-before-replace-…\". " +
                                 "If that copy can't be saved, nothing is replaced.",
@@ -197,4 +201,3 @@ fun BackupSection(viewModel: BackupViewModel, format: DueFormat) {
 private fun stamp(at: LocalDateTime, format: DueFormat, viewModel: BackupViewModel): String =
     "${format.date(at.toLocalDate(), viewModel.today())}, ${format.time(at.toLocalTime())}"
 
-private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"

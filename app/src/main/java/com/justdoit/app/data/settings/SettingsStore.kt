@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -92,6 +93,13 @@ class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /** Which encouraging line the last spoken summary used (-1 = none yet). */
+    /** The day the daily summary was last shown (so it shows at most once a day). */
+    suspend fun summaryShownOn(): LocalDate? = store.data.first()[SUMMARY_SHOWN_ON]?.let(LocalDate::parse)
+
+    suspend fun setSummaryShownOn(day: LocalDate) {
+        store.edit { it[SUMMARY_SHOWN_ON] = day.toString() }
+    }
+
     suspend fun lastEncouragement(): Int = store.data.first()[LAST_ENCOURAGEMENT] ?: -1
 
     suspend fun setLastEncouragement(index: Int) {
@@ -157,6 +165,7 @@ class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
         val TRASH_AUTO_EMPTY = booleanPreferencesKey("trash_auto_empty")
         val READ_ALOUD = booleanPreferencesKey("read_aloud")
         val LAST_ENCOURAGEMENT = intPreferencesKey("last_encouragement")
+        val SUMMARY_SHOWN_ON = stringPreferencesKey("summary_shown_on")
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder_uri")
         val BACKUP_LAST_AT = longPreferencesKey("backup_last_at")
         val BACKUP_LAST_NAME = stringPreferencesKey("backup_last_name")

@@ -32,6 +32,7 @@ import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider as DayNight
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -57,6 +58,7 @@ import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.settings.ThemeChoice
 import com.justdoit.app.data.settings.ThemeSetting
 import com.justdoit.app.ui.common.DueFormat
+import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.theme.BlueOnDark
 import com.justdoit.app.ui.theme.BlueOnLight
 import com.justdoit.app.ui.theme.BrandCoral
@@ -74,7 +76,6 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDateTime
-import androidx.glance.color.ColorProvider as DayNight
 
 /**
  * The home-screen widget: All Tasks as one plain list (by due date and time), each task with
@@ -103,16 +104,18 @@ class TasksWidget : GlanceAppWidget() {
         val repo = deps.repository()
         val time = deps.time()
         val theme = deps.theme()
-        val first = repo.observeActive().first()
+        // Only the rows it can show, plus a count of the rest.
+        val first = repo.observeWidgetTasks(WidgetData.MAX_ROWS).first()
         provideContent {
-            // Live: Room sends the list again whenever a task changes.
-            val tasksFlow = remember { repo.observeActive() }
-            val tasks by tasksFlow.collectAsState(first)
+            // Live: Room sends the rows again whenever a task changes.
+            val tasksFlow = remember { repo.observeWidgetTasks(WidgetData.MAX_ROWS) }
+            val loaded by tasksFlow.collectAsState(first)
+            val (tasks, total) = loaded
             val choice by theme.choice.collectAsState()
             // Read so the widget redraws (and re-checks what's overdue) when the clock ticks.
             currentState<Preferences>()[CLOCK_TICK]
             val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(time.nowMillis()), time.zone())
-            val content = WidgetData.build(tasks, now, dueFormat(context))
+            val content = WidgetData.build(tasks, now, dueFormat(context), total)
             WidgetBody(context, content, WidgetPalette.of(choice))
         }
     }
@@ -165,9 +168,9 @@ data class WidgetPalette(
     val overdueNight: Int = BrandCoral.toArgb(),
 ) {
     companion object {
-        /** The light theme's readable blue; on navy a lighter blue, as dark brand blue is hard to read. */
+        /** The due dates use the app's own blues: the light theme's and the dark theme's. */
         private val dueLight = BlueOnLight
-        private val dueDark = Color(0xFF6EA8FF)
+        private val dueDark = BlueOnDark
 
         // The "+" circle and the "N more" link use the themes' blues (readable as text).
         private val light = listOf(BrandOffWhite, Color.White, BrandNavy, BrandSlate, BlueOnLight)
@@ -245,7 +248,9 @@ private fun Header(context: Context, content: WidgetContent, palette: WidgetPale
                 .semantics { contentDescription = "Add task" },
             contentAlignment = Alignment.Center,
         ) {
-            Image(ImageProvider(R.drawable.widget_add), contentDescription = "Add task", modifier = GlanceModifier.size(24.dp))
+            // The button around it already says "Add task": the icon itself is silent, so
+            // TalkBack reads it once.
+            Image(ImageProvider(R.drawable.widget_add), contentDescription = null, modifier = GlanceModifier.size(24.dp))
         }
     }
 }
@@ -282,7 +287,7 @@ private fun TaskList(context: Context, content: WidgetContent, palette: WidgetPa
         if (content.hidden > 0) {
             item(itemId = -1L) {
                 Text(
-                    "${content.hidden} more in the app",
+                    "${number(content.hidden)} more in the app",
                     style = TextStyle(color = palette.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium),
                     modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 10.dp).clickable(openAllTasks),
                 )

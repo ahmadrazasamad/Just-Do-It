@@ -42,5 +42,17 @@ val BlueOnLight = Color(0xFF0066EB)
  */
 val BlueOnDark = Color(0xFF4791FF)
 
+/**
+ * Warnings (a setting that may delay reminders, a folder the app can't reach…): amber, so coral
+ * stays for overdue dates and delete only. About 5.1:1 on the off-white background (light) and
+ * 10.7:1 on navy (dark). Banners use a pale (light) or deep (dark) amber container behind it.
+ */
+val AmberOnLight = Color(0xFF9A5B00)
+val AmberOnDark = Color(0xFFFFB547)
+val AmberContainerLight = Color(0xFFFFF1D6)
+val OnAmberContainerLight = Color(0xFF5C3600)
+val AmberContainerDark = Color(0xFF4A3000)
+val OnAmberContainerDark = Color(0xFFFFD9A0)
+
 /** Main text on dark backgrounds. */
 val TextOnDark = Color(0xFFE8EDF5)

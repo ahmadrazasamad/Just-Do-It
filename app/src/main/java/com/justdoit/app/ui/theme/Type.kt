@@ -15,7 +15,13 @@ val CenturyGothic = FontFamily(Font(R.font.century_gothic_bold, FontWeight.Bold)
 
 private val Default = Typography()
 
-private fun TextStyle.heading() = copy(fontFamily = CenturyGothic, fontWeight = FontWeight.Bold)
+private fun TextStyle.heading() = inHeadingFont()
+
+/**
+ * This style in Century Gothic Bold, for headings set in the smaller title styles: group and
+ * day headings, Settings sections, empty-state titles and headings inside dialogs.
+ */
+fun TextStyle.inHeadingFont(): TextStyle = copy(fontFamily = CenturyGothic, fontWeight = FontWeight.Bold)
 
 /**
  * Display, headline and large title styles use Century Gothic Bold. Everything else (task

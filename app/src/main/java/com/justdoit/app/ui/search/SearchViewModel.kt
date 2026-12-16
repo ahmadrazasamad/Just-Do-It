@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
-import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.SearchStatus
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextRules
@@ -12,6 +11,7 @@ import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.ui.common.UserMessage
 import com.justdoit.app.ui.common.UserMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -64,6 +64,11 @@ class SearchViewModel @Inject constructor(
     val listId: StateFlow<Long> = savedState.getStateFlow(KEY_LIST, ALL)
 
     val lists: StateFlow<List<ListEntity>> = repo.observeLists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Every list's name by id, in use or in Trash (a task in Trash may belong to a list in Trash). */
+    val listNames: StateFlow<Map<Long, String>> = combine(repo.observeLists(), repo.observeTrashedLists()) { live, trashed ->
+        (live + trashed).associate { it.id to it.name }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val trashAutoEmpty: StateFlow<Boolean> = settings.trashAutoEmpty.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     /** null while the first search runs. */
@@ -115,9 +120,9 @@ class SearchViewModel @Inject constructor(
         _messages.send(UserMessage("Restored: ${task.title.short()}"))
     }
 
-    fun deleteForever(task: TaskEntity) = launchSafely {
-        repo.deleteTasksForever(listOf(task.id))
-        _messages.send(UserMessage("Deleted forever: ${task.title.short()}"))
+    fun deleteForever(taskId: Long, title: String) = launchSafely {
+        repo.deleteTasksForever(listOf(taskId))
+        _messages.send(UserMessage("Deleted forever: ${title.short()}"))
     }
 
     fun undo(message: UserMessage) {

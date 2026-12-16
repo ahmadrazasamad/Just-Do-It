@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,7 +36,11 @@ class UserMessages @Inject constructor() {
     }
 }
 
-/** Shows each message from [messages] in [host]; calls [onUndo] when Undo is tapped. */
+/**
+ * Shows each message from [messages] in [host]; calls [onUndo] when Undo is tapped. A new
+ * message replaces the one showing (it doesn't wait in a queue), so an Undo always belongs to
+ * the action it names, the latest one.
+ */
 @Composable
 fun ShowMessages(
     messages: Flow<UserMessage>,
@@ -44,7 +49,7 @@ fun ShowMessages(
 ) {
     val undo by rememberUpdatedState(onUndo)
     LaunchedEffect(messages, host) {
-        messages.collect { message ->
+        messages.collectLatest { message ->
             val result = host.showSnackbar(
                 message = message.text,
                 actionLabel = if (message.undo != null) "Undo" else null,

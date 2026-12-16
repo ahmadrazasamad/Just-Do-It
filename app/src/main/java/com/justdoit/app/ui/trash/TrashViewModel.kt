@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
-import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.PurgeCounts
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextRules
@@ -12,7 +11,9 @@ import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.data.settings.SettingsStore
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.ui.common.UserMessage
+import com.justdoit.app.ui.common.countOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -56,6 +57,13 @@ data class TrashUiState(
 ) {
     val tasks: List<TaskEntity> get() = entries.flatMap { if (it is TrashEntry.ListGroup) it.tasks else listOf((it as TrashEntry.Single).task) }
     val isEmpty: Boolean get() = entries.isEmpty()
+
+    /**
+     * How many tasks deleted on their own (not with the list) still belong to [group]'s list:
+     * while there are any, "Delete forever" on the group deletes its tasks but keeps the list.
+     */
+    fun tasksKeepingList(group: TrashEntry.ListGroup): Int =
+        entries.count { it is TrashEntry.Single && it.task.listId == group.list.id }
 }
 
 /**
@@ -125,8 +133,7 @@ class TrashViewModel @Inject constructor(
         repo.restoreTasks(ids)
         val text = when {
             title != null -> "Restored: ${title.short()}"
-            ids.size == 1 -> "Restored 1 task"
-            else -> "Restored ${ids.size} tasks"
+            else -> "Restored ${countOf(ids.size, "task")}"
         }
         // No Undo: deleting again would restart the 30-day count, and the list may be back too.
         _messages.send(UserMessage(text))
@@ -146,7 +153,12 @@ class TrashViewModel @Inject constructor(
 
     fun deleteListForever(group: TrashEntry.ListGroup) = launchSafely {
         val counts = repo.deleteBatchForever(group.batch)
-        _messages.send(UserMessage(deletedText(counts)))
+        val text = when {
+            counts.lists == 0 -> "${deletedText(counts)} · ${group.list.name} stays in Trash with its other deleted tasks"
+            counts.tasks == 0 -> "Deleted ${group.list.name} forever"
+            else -> "Deleted ${group.list.name} and ${countOf(counts.tasks, "task")} forever"
+        }
+        _messages.send(UserMessage(text))
     }
 
     fun emptyTrash() = launchSafely {
@@ -155,14 +167,10 @@ class TrashViewModel @Inject constructor(
         _messages.send(UserMessage(if (counts.tasks == 0 && counts.lists == 0) "Trash is empty" else "Trash emptied: ${deletedText(counts).lowercase()}"))
     }
 
-    fun undo(message: UserMessage) {
-        val undo = message.undo ?: return
-        launchSafely { undo() }
-    }
-
-    private fun deletedText(counts: PurgeCounts): String = when (counts.tasks) {
-        1 -> "Deleted 1 task forever"
-        else -> "Deleted ${counts.tasks} tasks forever"
+    private fun deletedText(counts: PurgeCounts): String = when {
+        counts.tasks == 0 && counts.lists > 0 -> "Deleted ${countOf(counts.lists, "list")} forever"
+        counts.lists > 0 -> "Deleted ${countOf(counts.tasks, "task")} and ${countOf(counts.lists, "list")} forever"
+        else -> "Deleted ${countOf(counts.tasks, "task")} forever"
     }
 
     private fun launchSafely(block: suspend () -> Unit) {

@@ -114,6 +114,9 @@ class BackupStore @Inject constructor(
         }
 
         // 2. A list in use with the same name (e.g. the starting lists after a reinstall): combine.
+        // It's reported as combined only if the merge adds or changes a task in it (step 4), so
+        // merging the same file again says the phone already had everything.
+        val combined = HashSet<String>()
         val new = ArrayList<BackupList>()
         for (backup in unmatched) {
             val sameName = if (backup.trashedAt == null) {
@@ -124,7 +127,7 @@ class BackupStore @Inject constructor(
             }
             if (sameName != null) {
                 idOf[backup.uid] = sameName.id
-                result = result.copy(listsCombined = result.listsCombined + 1)
+                combined += backup.uid
             } else {
                 new += backup
             }
@@ -141,22 +144,26 @@ class BackupStore @Inject constructor(
         // 4. Tasks: new ones are added; for known ones the newer version wins.
         val localTasks = tasks.getAll().associateBy { it.uid }
         val added = ArrayList<TaskEntity>()
+        val changedLists = HashSet<String>()
         for (backup in data.tasks) {
             val listId = idOf.getValue(backup.listUid)
             val local = localTasks[backup.uid]
             result = when {
                 local == null -> {
                     added += backup.toEntity(listId)
+                    changedLists += backup.listUid
                     result.copy(tasksAdded = result.tasksAdded + 1)
                 }
                 backup.updatedAt > local.updatedAt -> {
                     tasks.update(backup.toEntity(listId).copy(id = local.id))
+                    changedLists += backup.listUid
                     result.copy(tasksUpdated = result.tasksUpdated + 1)
                 }
                 else -> result.copy(unchanged = result.unchanged + 1)
             }
         }
         tasks.insertAll(added)
+        result = result.copy(listsCombined = combined.count { it in changedLists })
 
         // 5. A task that isn't in Trash always has its list in use: bring such lists back.
         lists.trashedWithLiveTasks().forEach { repo.restoreListRow(it, now) }

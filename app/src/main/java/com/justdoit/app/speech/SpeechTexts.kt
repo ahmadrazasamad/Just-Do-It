@@ -3,71 +3,36 @@ package com.justdoit.app.speech
 import java.util.Locale
 import kotlin.random.Random
 
-/** The writing system most of a text's letters use. */
-enum class Script {
-    LATIN,
-
-    /** Urdu (and Arabic, Persian…): read with an Urdu voice. */
-    ARABIC,
-
-    /** Any other script (Devanagari, Chinese…): no voice is assumed for it. */
-    OTHER,
-
-    /** No letters at all (only digits, emoji, punctuation). */
-    NONE,
-}
-
-/** One piece of speech, in one language. */
-data class Utterance(val text: String, val locale: Locale)
-
 /**
  * What the app says aloud. Pure functions, so the wording is tested without a phone.
+ * Everything is spoken in English.
  */
 object SpeechTexts {
     val ENGLISH: Locale = Locale.US
-    val URDU: Locale = Locale.forLanguageTag("ur-PK")
 
-    const val GENERIC_REMINDER = "You have a reminder"
+    /** Said instead of a title that isn't written in Latin letters (the notification shows it). */
+    const val GENERIC_REMINDER = "Reminder"
 
-    /** The script most of [text]'s letters are written in (told from the letters; no library). */
-    fun script(text: String): Script {
-        var latin = 0
-        var arabic = 0
-        var other = 0
+    /**
+     * Whether [text] has any letter outside the Latin script (Urdu, Arabic, Devanagari, Chinese…).
+     * Told from the letters themselves; digits, emoji and punctuation don't count.
+     */
+    fun hasNonLatinLetters(text: String): Boolean {
         var index = 0
         while (index < text.length) {
             val cp = text.codePointAt(index)
             index += Character.charCount(cp)
-            if (!Character.isLetter(cp)) continue
-            when (Character.UnicodeScript.of(cp)) {
-                Character.UnicodeScript.LATIN -> latin++
-                Character.UnicodeScript.ARABIC -> arabic++
-                else -> other++
-            }
+            if (Character.isLetter(cp) && Character.UnicodeScript.of(cp) != Character.UnicodeScript.LATIN) return true
         }
-        return when {
-            latin == 0 && arabic == 0 && other == 0 -> Script.NONE
-            arabic >= latin && arabic >= other -> Script.ARABIC
-            latin >= other -> Script.LATIN
-            else -> Script.OTHER
-        }
+        return false
     }
 
     /**
-     * A task's reminder: "Reminder: Turn off geyser". An Urdu title is read with the Urdu voice
-     * if the phone has one; otherwise (and for scripts with no voice) it says "You have a
-     * reminder" in English, and the notification shows the title.
+     * A task's reminder: "Reminder: Turn off geyser". A title with any letters of another script
+     * is never read out: it says just "Reminder".
      */
-    fun taskReminder(title: String, hasUrduVoice: Boolean): List<Utterance> = when (script(title)) {
-        Script.LATIN, Script.NONE -> listOf(Utterance("Reminder: $title", ENGLISH))
-        Script.ARABIC ->
-            if (hasUrduVoice) {
-                listOf(Utterance("Reminder:", ENGLISH), Utterance(title, URDU))
-            } else {
-                listOf(Utterance(GENERIC_REMINDER, ENGLISH))
-            }
-        Script.OTHER -> listOf(Utterance(GENERIC_REMINDER, ENGLISH))
-    }
+    fun taskReminder(title: String): String =
+        if (hasNonLatinLetters(title)) GENERIC_REMINDER else "Reminder: $title"
 
     /**
      * The daily summary's counts, like its notification title (overdue tasks count among
@@ -82,8 +47,8 @@ object SpeechTexts {
         }
     }
 
-    fun summary(overdue: Int, dueToday: Int, encouragement: String): List<Utterance> =
-        listOf(Utterance("${summaryCounts(overdue, dueToday)} $encouragement", ENGLISH))
+    fun summary(overdue: Int, dueToday: Int, encouragement: String): String =
+        "${summaryCounts(overdue, dueToday)} $encouragement"
 }
 
 /**

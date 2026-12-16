@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import com.justdoit.app.data.DailySummary
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.settings.SettingsStore
@@ -36,7 +37,9 @@ class ReminderScheduler @Inject constructor(
 
     suspend fun sync() = mutex.withLock {
         val now = time.nowMillis()
-        val slots = repo.remindersToSchedule()
+        // One read of the active tasks, for the reminders, the notifications and the summary.
+        val active = repo.activeTasks()
+        val slots = repo.remindersFrom(active)
         val wanted = ReminderPlan.alarmsToSet(slots, now)
         val wantedIds = wanted.map { it.taskId }.toSet()
 
@@ -47,8 +50,8 @@ class ReminderScheduler @Inject constructor(
         wanted.forEach { setExact(it.triggerAtMillis, taskAlarm(it.taskId, it.triggerAtMillis)) }
         prefs.edit().putStringSet(KEY_TASK_IDS, wantedIds.map(Long::toString).toSet()).apply()
 
-        tidyNotifications(slots.associate { it.taskId to it.triggerAtMillis }, now)
-        scheduleSummary(now)
+        tidyNotifications(active.mapTo(HashSet()) { it.id }, slots.associate { it.taskId to it.triggerAtMillis }, now)
+        scheduleSummary(now, repo.dailySummaryFrom(active))
         Log.d(TAG, "Synced: ${wanted.size} task alarms (of ${slots.size} upcoming reminders)")
     }
 
@@ -56,26 +59,29 @@ class ReminderScheduler @Inject constructor(
      * Removes reminder notifications that no longer apply: the task was completed or deleted,
      * or was moved to a later time (it will remind again then).
      */
-    private suspend fun tidyNotifications(upcoming: Map<Long, Long>, now: Long) {
+    private fun tidyNotifications(activeIds: Set<Long>, upcoming: Map<Long, Long>, now: Long) {
         for (id in notifications.shownTaskIds()) {
-            val task = repo.getTask(id)
             val later = upcoming[id]?.let { it > now } == true
-            if (task == null || !task.isActive || later) notifications.cancelTask(id)
+            if (id !in activeIds || later) notifications.cancelTask(id)
         }
     }
 
-    private suspend fun scheduleSummary(now: Long) {
+    private suspend fun scheduleSummary(now: Long, today: DailySummary) {
         val summary = settings.summaryNow()
         val intent = summaryAlarm()
         if (summary.enabled) {
-            setExact(ReminderPlan.nextSummary(now, summary.time, time.zone()), intent)
+            setExact(ReminderPlan.nextSummary(now, summary.time, time.zone(), settings.summaryShownOn()), intent)
         } else {
             alarms.cancel(intent)
             notifications.cancelSummary()
         }
         // An old summary goes away once nothing is overdue or due today any more.
-        if (repo.dailySummary().isEmpty) notifications.cancelSummary()
+        if (today.isEmpty) notifications.cancelSummary()
     }
+
+    /** Whether a reminder alarm is set for [taskId] (it's among the soonest reminders). */
+    fun hasAlarm(taskId: Long): Boolean =
+        prefs.getStringSet(KEY_TASK_IDS, emptySet()).orEmpty().contains(taskId.toString())
 
     private fun setExact(atMillis: Long, intent: PendingIntent) {
         // USE_EXACT_ALARM (Android 13+) is granted with the app; Android 12 asks for

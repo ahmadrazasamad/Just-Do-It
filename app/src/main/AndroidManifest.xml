@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Read reminders aloud": a brief foreground service speaks while the reminder shows. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Keeps a sleeping phone awake from a reminder's alarm until its speech is done (3 minutes at most). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Android 11+ only lets the app see the phone's text-to-speech engine if it asks for it. -->
     <queries>

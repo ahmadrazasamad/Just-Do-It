@@ -49,6 +49,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    fun observeById(id: Long): Flow<TaskEntity?>
+
     @Query("SELECT * FROM tasks WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<Long>): List<TaskEntity>
 
@@ -81,9 +84,27 @@ interface TaskDao {
     @Query("SELECT list_id, COUNT(*) AS count FROM tasks WHERE trashed_at IS NULL AND completed_at IS NULL GROUP BY list_id")
     fun observeActiveCounts(): Flow<List<ListTaskCount>>
 
+    /** The first [limit] active tasks by due date and time (the widget shows only so many). */
+    @Query("SELECT * FROM tasks WHERE trashed_at IS NULL AND completed_at IS NULL ORDER BY due_date, due_time, sort_order, id LIMIT :limit")
+    fun observeActiveFirst(limit: Int): Flow<List<TaskEntity>>
+
+    /** How many active tasks there are. */
+    @Query("SELECT COUNT(*) FROM tasks WHERE trashed_at IS NULL AND completed_at IS NULL")
+    fun observeActiveCount(): Flow<Int>
+
     /** Every active task (for scheduling reminders). Reading only: it never changes a task. */
     @Query("SELECT * FROM tasks WHERE trashed_at IS NULL AND completed_at IS NULL ORDER BY due_date, due_time, id")
     suspend fun getActive(): List<TaskEntity>
+
+    /** Active tasks due between two days, or whose snooze ends between two moments. */
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE trashed_at IS NULL AND completed_at IS NULL
+          AND ((due_date BETWEEN :firstDay AND :lastDay) OR (snoozed_until BETWEEN :snoozedFrom AND :snoozedTo))
+        """,
+    )
+    suspend fun getActiveDueOrSnoozedBetween(firstDay: LocalDate, lastDay: LocalDate, snoozedFrom: Long, snoozedTo: Long): List<TaskEntity>
 
     // ---- Completed, newest first -------------------------------------------------------------
 

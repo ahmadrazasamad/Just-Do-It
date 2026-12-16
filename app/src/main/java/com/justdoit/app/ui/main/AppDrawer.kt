@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
@@ -25,9 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.justdoit.app.ui.common.AppIcons
+import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.logo.FullLogo
 
-/** The side drawer: All Tasks, each list, Manage lists, then Completed, Trash and Settings. */
+/** The side drawer: All Tasks, each list, Lists (to manage them), then Completed, Trash and Settings. */
 @Composable
 fun AppDrawer(
     state: MainUiState,
@@ -62,7 +63,7 @@ fun AppDrawer(
                 )
             }
             NavigationDrawerItem(
-                label = { Text("Manage lists") },
+                label = { Text("Lists") },
                 icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 selected = false,
                 onClick = onManageLists,
@@ -93,5 +94,5 @@ fun AppDrawer(
 
 @Composable
 private fun Count(count: Int) {
-    if (count > 0) Text("%,d".format(count), style = MaterialTheme.typography.labelLarge)
+    if (count > 0) Text(number(count), style = MaterialTheme.typography.labelLarge)
 }

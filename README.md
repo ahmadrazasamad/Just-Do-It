@@ -45,8 +45,8 @@ JUST DO IT is my replacement, built for my own phone. It follows one rule:
 **Reminders**
 - An exact-time notification for every task, with **Done** and **Snooze**, and a **daily summary**
   of today's and overdue tasks at the time you choose.
-- Optionally **read aloud**: the phone says the reminder, but it waits for other apps' sound to stop
-  first, so it never talks over an alarm or a call.
+- **Read aloud** (on by default, can be turned off): the phone says the reminder, but it waits for
+  other apps' sound to stop first, so it never talks over an alarm or a call.
 - Reminders come back after a reboot or a time-zone change; a help screen explains Samsung's
   battery settings.
 
@@ -106,8 +106,9 @@ app/src/main/java/com/justdoit/app/
 
 ## Building it yourself
 
-**You need:** Android Studio (recent version) with its bundled JDK, and an Android phone or emulator
-running Android 8.0 or newer.
+**You need:** Android Studio 2026.2.3 or newer, with its bundled JDK 25 (the Gradle daemon is set to
+JDK 25, and AGP 9.5 with compileSdk 37 needs a recent Android Studio), and an Android phone or
+emulator running Android 8.0 or newer.
 
 **1. Add the brand font.** The app's headings use **Century Gothic Bold**, a commercial font that
 can't be shared in this repository. Copy your licensed copy (TrueType) to
@@ -145,7 +146,7 @@ file in your Gradle user home. Keep the key and its passwords out of the reposit
 ```
 ./gradlew testDebugUnitTest      # unit tests (Robolectric, on your computer)
 ./gradlew assembleDebug          # debug APK, with developer test-data tools in Settings
-./gradlew assembleRelease        # release APK (R8 optimised)
+./gradlew assembleRelease        # release APK (R8 shrinks the AndroidX and Kotlin libraries)
 ```
 
 On Windows, use `gradlew.bat`. The APKs are in `app/build/outputs/apk/`.

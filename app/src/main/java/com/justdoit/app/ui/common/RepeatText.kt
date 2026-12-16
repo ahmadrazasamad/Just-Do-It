@@ -38,7 +38,7 @@ object RepeatText {
     /** Weekdays in display order (weeks start on Monday, like the repeat rules). */
     val WEEK: List<DayOfWeek> = DayOfWeek.entries
 
-    fun describe(choice: RepeatChoice, due: LocalDate, locale: Locale = Locale.getDefault()): String {
+    fun describe(choice: RepeatChoice, due: LocalDate, locale: Locale): String {
         val n = choice.interval
         return when (choice.type) {
             RepeatType.NONE -> "Doesn't repeat"

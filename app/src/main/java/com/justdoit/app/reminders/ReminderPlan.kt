@@ -1,6 +1,9 @@
 package com.justdoit.app.reminders
 
 import com.justdoit.app.data.ReminderSlot
+import com.justdoit.app.ui.common.countOf
+import com.justdoit.app.ui.common.number
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -28,24 +31,44 @@ object ReminderPlan {
             currentTriggerMillis == firedTriggerMillis &&
             nowMillis >= firedTriggerMillis - 60_000
 
-    /** The next time the daily summary runs: today at [time] if that's still ahead, else tomorrow. */
-    fun nextSummary(nowMillis: Long, time: LocalTime, zone: ZoneId): Long {
+    /**
+     * The next time the daily summary runs: today at [time] if that's still ahead and today's
+     * summary hasn't been shown yet ([shownOn]), else tomorrow. So it shows at most once a day,
+     * even after its time is changed to later the same day or the phone moves to a time zone
+     * further west.
+     */
+    fun nextSummary(nowMillis: Long, time: LocalTime, zone: ZoneId, shownOn: LocalDate? = null): Long {
         val now = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), zone)
-        var next = now.toLocalDate().atTime(time).atZone(zone)
-        if (!next.isAfter(now)) next = now.toLocalDate().plusDays(1).atTime(time).atZone(zone)
+        val today = now.toLocalDate()
+        var next = today.atTime(time).atZone(zone)
+        if (!next.isAfter(now) || shownOn == today) next = today.plusDays(1).atTime(time).atZone(zone)
         return next.toInstant().toEpochMilli()
     }
+
+    /**
+     * After the phone starts again: whether today's summary time has passed without it being
+     * shown (the phone was off then), so it's shown once now.
+     */
+    fun summaryMissedToday(nowMillis: Long, time: LocalTime, zone: ZoneId, shownOn: LocalDate?): Boolean {
+        val now = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), zone)
+        return shownOn != now.toLocalDate() && !now.toLocalDate().atTime(time).atZone(zone).isAfter(now)
+    }
+
+    /**
+     * When an alarm fires, the other reminders due at the same moment (within the last
+     * [SAME_MINUTE_MS]) are posted along with it, before one sync, so none of them arrives late.
+     */
+    const val SAME_MINUTE_MS = 60_000L
 
     /**
      * The summary notification's title. Overdue tasks count among today's:
      * "5 tasks today · 2 overdue", or "3 overdue tasks" / "4 tasks today" when there's one kind.
      */
     fun summaryTitle(overdue: Int, dueToday: Int): String {
-        fun tasks(n: Int) = if (n == 1) "1 task" else "$n tasks"
         return when {
-            dueToday == 0 -> if (overdue == 1) "1 overdue task" else "$overdue overdue tasks"
-            overdue == 0 -> "${tasks(dueToday)} today"
-            else -> "${tasks(overdue + dueToday)} today · $overdue overdue"
+            dueToday == 0 -> countOf(overdue, "overdue task")
+            overdue == 0 -> "${countOf(dueToday, "task")} today"
+            else -> "${countOf(overdue + dueToday, "task")} today · ${number(overdue)} overdue"
         }
     }
 

@@ -1,7 +1,6 @@
 package com.justdoit.app.ui.main
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -24,7 +21,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,12 +53,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.ui.common.AppIcons
-import com.justdoit.app.ui.common.DueGroup
 import com.justdoit.app.ui.common.BackupFolderBanner
+import com.justdoit.app.ui.common.DueGroup
+import com.justdoit.app.ui.common.ListFilterChips
 import com.justdoit.app.ui.common.RemindersOffBanner
 import com.justdoit.app.ui.common.ShowMessages
+import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.common.rememberDueFormat
 import com.justdoit.app.ui.theme.JustDoItTheme
+import com.justdoit.app.ui.theme.inHeadingFont
 import kotlinx.coroutines.launch
 
 /**
@@ -127,7 +126,7 @@ fun MainScreen(
                         navigationIcon = {
                             IconButton(onClick = viewModel::clearSelection) { Icon(Icons.Filled.Close, contentDescription = "Stop selecting") }
                         },
-                        title = { Text("${selection.size} selected") },
+                        title = { Text("${number(selection.size)} selected") },
                         actions = {
                             IconButton(onClick = { moveDialog = true }) { Icon(AppIcons.DriveFileMove, contentDescription = "Move to list") }
                             IconButton(onClick = viewModel::deleteSelected) { Icon(Icons.Filled.Delete, contentDescription = "Move to Trash") }
@@ -167,7 +166,7 @@ fun MainScreen(
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                ListChips(state, enabled = !selectionMode, onSelect = viewModel::selectList)
+                ListFilterChips(state.lists, state.selectedList?.id, viewModel::selectList, enabled = !selectionMode)
                 RemindersOffBanner()
                 BackupFolderBanner(onFix = onSettings)
                 if (state.loaded && state.isEmpty) {
@@ -208,34 +207,6 @@ fun MainScreen(
     }
 }
 
-/** "All Tasks" and every list, as one row of chips. */
-@Composable
-private fun ListChips(state: MainUiState, enabled: Boolean, onSelect: (Long?) -> Unit) {
-    val rowState = rememberLazyListState()
-    val selectedIndex = state.selectedList?.let { selected -> state.lists.indexOfFirst { it.id == selected.id } + 1 } ?: 0
-    LaunchedEffect(selectedIndex, state.lists.size) {
-        if (state.lists.isNotEmpty()) rowState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
-    }
-    LazyRow(
-        state = rowState,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        item(key = "all") {
-            FilterChip(selected = state.selectedList == null, onClick = { onSelect(null) }, label = { Text("All Tasks") }, enabled = enabled)
-        }
-        items(state.lists, key = { it.id }) { list ->
-            FilterChip(
-                selected = state.selectedList?.id == list.id,
-                onClick = { onSelect(list.id) },
-                label = { Text(list.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                enabled = enabled,
-            )
-        }
-    }
-}
-
 @Composable
 private fun TaskList(
     state: MainUiState,
@@ -249,8 +220,8 @@ private fun TaskList(
         state.groups.forEach { (group, tasks) ->
             item(key = "header-${group.name}", contentType = "header") {
                 Text(
-                    text = "${group.title}  ${"%,d".format(tasks.size)}",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "${group.title}  ${number(tasks.size)}",
+                    style = MaterialTheme.typography.titleSmall.inHeadingFont(),
                     color = if (group == DueGroup.OVERDUE) JustDoItTheme.brandColors.overdue else MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .animateItem()
@@ -284,7 +255,7 @@ private fun EmptyState(list: ListEntity?) {
             Spacer(Modifier.height(24.dp))
             Text(
                 if (list == null) "Nothing to do" else "Nothing to do in ${list.name}",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.inHeadingFont(),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(4.dp))

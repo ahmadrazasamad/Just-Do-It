@@ -4,6 +4,7 @@ import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.ui.common.DueFormat
 import com.justdoit.app.ui.common.DueGroup
 import com.justdoit.app.ui.common.DueGroups
+import com.justdoit.app.ui.common.countOf
 import java.time.LocalDateTime
 
 /**
@@ -22,11 +23,7 @@ data class WidgetContent(
 
     /** Under the title: "5 tasks", "1 task", "Nothing to do". */
     val summary: String
-        get() = when (total) {
-            0 -> "Nothing to do"
-            1 -> "1 task"
-            else -> "$total tasks"
-        }
+        get() = if (total == 0) "Nothing to do" else countOf(total, "task")
 }
 
 object WidgetData {
@@ -42,7 +39,7 @@ object WidgetData {
      * that changes with the clock is the coral of a task whose due time has passed (the same
      * rule as the app's Overdue group).
      */
-    fun build(tasks: List<TaskEntity>, now: LocalDateTime, format: DueFormat): WidgetContent {
+    fun build(tasks: List<TaskEntity>, now: LocalDateTime, format: DueFormat, total: Int = tasks.size): WidgetContent {
         val today = now.toLocalDate()
         return WidgetContent(
             rows = tasks.take(MAX_ROWS).map { task ->
@@ -53,7 +50,7 @@ object WidgetData {
                     overdue = DueGroups.groupOf(task.dueDate, task.dueTime, now) == DueGroup.OVERDUE,
                 )
             },
-            total = tasks.size,
+            total = maxOf(total, tasks.size.coerceAtMost(MAX_ROWS)),
         )
     }
 }

@@ -1,6 +1,7 @@
 package com.justdoit.app.speech
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,30 +11,26 @@ import kotlin.random.Random
 class SpeechTextsTest {
 
     @Test
-    fun `the script is told from the letters`() {
-        assertEquals(Script.LATIN, SpeechTexts.script("Turn off geyser"))
-        assertEquals(Script.ARABIC, SpeechTexts.script("کتاب خریدنی ہے"))
-        assertEquals(Script.ARABIC, SpeechTexts.script("کتاب لانا ہے for Ali")) // mostly Urdu letters
-        assertEquals(Script.LATIN, SpeechTexts.script("Buy the کتاب today please"))
-        assertEquals(Script.OTHER, SpeechTexts.script("दूध लाना"))
-        assertEquals(Script.NONE, SpeechTexts.script("📚 123 !!"))
-        assertEquals(Script.LATIN, SpeechTexts.script("Pay 5000 📱"))
+    fun `the script rule is told from the letters`() {
+        assertFalse(SpeechTexts.hasNonLatinLetters("Turn off geyser"))
+        assertFalse(SpeechTexts.hasNonLatinLetters("Café crème, naïve résumé")) // accented Latin
+        assertFalse(SpeechTexts.hasNonLatinLetters("📚 123 !!")) // no letters at all
+        assertFalse(SpeechTexts.hasNonLatinLetters("Pay 5000 📱"))
+        assertTrue(SpeechTexts.hasNonLatinLetters("کتاب خریدنی ہے")) // Urdu
+        assertTrue(SpeechTexts.hasNonLatinLetters("Buy the کتاب today please")) // one Urdu word is enough
+        assertTrue(SpeechTexts.hasNonLatinLetters("اشتر كتابا")) // Arabic
+        assertTrue(SpeechTexts.hasNonLatinLetters("दूध लाना")) // Devanagari
+        assertTrue(SpeechTexts.hasNonLatinLetters("买牛奶")) // Chinese
+        assertTrue(SpeechTexts.hasNonLatinLetters("Call Дима")) // Cyrillic
     }
 
     @Test
-    fun `an English reminder reads the title`() {
-        assertEquals(listOf(Utterance("Reminder: Turn off geyser", SpeechTexts.ENGLISH)), SpeechTexts.taskReminder("Turn off geyser", hasUrduVoice = false))
-    }
-
-    @Test
-    fun `an Urdu reminder uses the Urdu voice, or says You have a reminder without one`() {
-        val title = "کتاب خریدنی ہے"
-        assertEquals(
-            listOf(Utterance("Reminder:", SpeechTexts.ENGLISH), Utterance(title, SpeechTexts.URDU)),
-            SpeechTexts.taskReminder(title, hasUrduVoice = true),
-        )
-        assertEquals(listOf(Utterance("You have a reminder", SpeechTexts.ENGLISH)), SpeechTexts.taskReminder(title, hasUrduVoice = false))
-        assertEquals(listOf(Utterance("You have a reminder", SpeechTexts.ENGLISH)), SpeechTexts.taskReminder("दूध लाना", hasUrduVoice = true))
+    fun `only titles in Latin letters are read out`() {
+        assertEquals("Reminder: Turn off geyser", SpeechTexts.taskReminder("Turn off geyser"))
+        assertEquals("Reminder: 📚 123", SpeechTexts.taskReminder("📚 123"))
+        assertEquals("Reminder", SpeechTexts.taskReminder("QA یاد دہانی"))
+        assertEquals("Reminder", SpeechTexts.taskReminder("दूध लाना"))
+        assertEquals("Reminder", SpeechTexts.taskReminder("买牛奶"))
     }
 
     @Test
@@ -44,10 +41,7 @@ class SpeechTextsTest {
         assertEquals("1 overdue task.", SpeechTexts.summaryCounts(overdue = 1, dueToday = 0))
         assertEquals("4 tasks today.", SpeechTexts.summaryCounts(overdue = 0, dueToday = 4))
         assertEquals("1 task today.", SpeechTexts.summaryCounts(overdue = 0, dueToday = 1))
-        assertEquals(
-            listOf(Utterance("5 tasks today, 2 of them overdue. Good luck!", SpeechTexts.ENGLISH)),
-            SpeechTexts.summary(2, 3, "Good luck!"),
-        )
+        assertEquals("5 tasks today, 2 of them overdue. Good luck!", SpeechTexts.summary(2, 3, "Good luck!"))
     }
 
     @Test

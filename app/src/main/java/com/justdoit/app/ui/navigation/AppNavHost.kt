@@ -10,10 +10,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.justdoit.app.AppLink
-import com.justdoit.app.AppLinks
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -21,6 +21,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.justdoit.app.AppLink
+import com.justdoit.app.AppLinks
 import com.justdoit.app.ui.completed.CompletedScreen
 import com.justdoit.app.ui.edit.EditTaskScreen
 import com.justdoit.app.ui.edit.EditTaskViewModel
@@ -28,9 +30,9 @@ import com.justdoit.app.ui.lists.ManageListsScreen
 import com.justdoit.app.ui.main.MainScreen
 import com.justdoit.app.ui.main.MainViewModel
 import com.justdoit.app.ui.main.QuickAddDraft
-import com.justdoit.app.ui.settings.BatteryHelpScreen
 import com.justdoit.app.ui.search.SearchScreen
 import com.justdoit.app.ui.settings.BackupViewModel
+import com.justdoit.app.ui.settings.BatteryHelpScreen
 import com.justdoit.app.ui.settings.SettingsScreen
 import com.justdoit.app.ui.trash.TrashScreen
 
@@ -146,6 +148,11 @@ fun AppNavHost(links: AppLinks, navController: NavHostController = rememberNavCo
         ) { entry ->
             val viewModel: EditTaskViewModel = hiltViewModel()
             SideEffect { editors[entry.id] = viewModel }
+            // Forgotten once this Edit screen is closed for good (its back stack entry is destroyed).
+            remember(entry) {
+                LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) editors.remove(entry.id) }
+                    .also { entry.lifecycle.addObserver(it) }
+            }
             // Closing goes back to where the task was opened from (main screen, Completed or Search).
             EditTaskScreen(viewModel = viewModel, onClose = { navController.closeIfOnTop(entry) })
         }
@@ -220,14 +227,13 @@ private fun NavHostController.isEditing(taskId: Long): Boolean {
  * whose state isn't known (Android killed the app and it hasn't been shown since) counts as
  * unsaved, to be safe. Returns the Edit screen kept, or null.
  */
-private fun NavHostController.clearForLink(editors: MutableMap<String, EditTaskViewModel>): NavBackStackEntry? {
-    val stack = currentBackStack.value
-    editors.keys.retainAll(stack.map { it.id }.toSet())
-    val keep = stack.lastOrNull { it.destination.route == Routes.TASK && editors[it.id]?.hasChanges != false }
-    if (keep == null) {
-        popBackStack(Routes.MAIN, inclusive = false)
-    } else {
-        while (currentBackStackEntry?.id != keep.id && popBackStack()) Unit
+private fun NavHostController.clearForLink(editors: Map<String, EditTaskViewModel>): NavBackStackEntry? {
+    // Closes screens from the top down (public API only), stopping at the main screen, at the
+    // first screen of the stack, or at an Edit screen that may have unsaved changes.
+    while (true) {
+        val top = currentBackStackEntry ?: return null
+        if (top.destination.route == Routes.MAIN || previousBackStackEntry == null) return null
+        if (top.destination.route == Routes.TASK && editors[top.id]?.hasChanges != false) return top
+        if (!popBackStack()) return null
     }
-    return keep
 }

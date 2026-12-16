@@ -10,15 +10,16 @@ import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import com.justdoit.app.data.DataRuleException
-import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.TaskEntity
+import com.justdoit.app.data.userMessage
 import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.ui.common.UserMessage
 import com.justdoit.app.ui.common.UserMessages
+import com.justdoit.app.ui.common.countOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -133,7 +134,7 @@ class CompletedViewModel @Inject constructor(
         clearSelection()
         launchSafely {
             repo.trashTasks(ids)
-            val text = if (ids.size == 1) "Moved to Trash" else "Moved ${ids.size} tasks to Trash"
+            val text = if (ids.size == 1) "Moved to Trash" else "Moved ${countOf(ids.size, "task")} to Trash"
             _messages.send(UserMessage(trashNotice.moved(text)) { repo.restoreTasks(ids) })
         }
     }

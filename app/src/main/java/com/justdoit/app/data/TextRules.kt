@@ -48,11 +48,27 @@ object TextRules {
         return text.substring(0, end)
     }
 
+    /**
+     * Whether [text] shows nothing: only whitespace and invisible format characters (zero-width
+     * space, zero-width joiner and non-joiner, word joiner, byte-order mark, soft hyphen…). A
+     * joiner inside a real emoji (👨‍👩‍👧) doesn't make it blank: the emoji's other characters show.
+     */
+    fun isBlank(text: String): Boolean {
+        var index = 0
+        while (index < text.length) {
+            val cp = text.codePointAt(index)
+            index += Character.charCount(cp)
+            val invisible = Character.isWhitespace(cp) || Character.isSpaceChar(cp) || Character.getType(cp) == Character.FORMAT.toInt()
+            if (!invisible) return false
+        }
+        return true
+    }
+
     /** Checks a required text (title or list name). Returns the cleaned text or why it's refused. */
     fun checkRequired(text: String, max: Int, hardCap: Int): TextCheck {
         val cleaned = clean(text)
         return when {
-            cleaned.isEmpty() -> TextCheck.Invalid(TextProblem.BLANK)
+            isBlank(cleaned) -> TextCheck.Invalid(TextProblem.BLANK)
             visibleLength(cleaned) > max -> TextCheck.Invalid(TextProblem.TOO_LONG)
             cleaned.codePointCount(0, cleaned.length) > hardCap -> TextCheck.Invalid(TextProblem.TOO_LONG)
             else -> TextCheck.Valid(cleaned)

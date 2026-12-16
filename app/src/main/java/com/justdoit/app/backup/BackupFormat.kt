@@ -3,6 +3,7 @@ package com.justdoit.app.backup
 import android.util.JsonReader
 import android.util.JsonToken
 import android.util.JsonWriter
+import com.justdoit.app.data.TaskRepository
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TextCheck
 import com.justdoit.app.data.NoteCheck
@@ -179,12 +180,14 @@ object BackupFormat {
                 "schemaVersion" -> schemaVersion = reader.nextInt()
                 "exportedAt" -> exportedAt = reader.nextLong()
                 "lists" -> {
-                    // The format line comes first in every backup the app writes.
-                    if (format != FORMAT) throw notABackup()
+                    // The format and version lines come first in every backup the app writes:
+                    // check them before reading any list or task, since a newer version's
+                    // values (a new repeat type…) would otherwise look like damage.
+                    checkHeader(format, schemaVersion)
                     lists = readArray(reader) { readList(it) }
                 }
                 "tasks" -> {
-                    if (format != FORMAT) throw notABackup()
+                    checkHeader(format, schemaVersion)
                     tasks = readArray(reader) { readTask(it) }
                 }
                 else -> reader.skipValue()
@@ -194,12 +197,18 @@ object BackupFormat {
         if (reader.peek() != JsonToken.END_DOCUMENT) throw damaged()
         if (format != FORMAT) throw notABackup()
         val version = schemaVersion ?: throw damaged()
-        if (version > SCHEMA_VERSION) {
-            throw BackupFileException("This backup was made by a newer version of JUST DO IT. Update the app, then import it.")
-        }
+        if (version > SCHEMA_VERSION) throw newerVersion()
         if (version < 1) throw damaged()
         return BackupData(version, exportedAt, lists ?: throw damaged(), tasks ?: throw damaged())
     }
+
+    private fun checkHeader(format: String?, schemaVersion: Int?) {
+        if (format != FORMAT) throw notABackup()
+        if (schemaVersion != null && schemaVersion > SCHEMA_VERSION) throw newerVersion()
+    }
+
+    private fun newerVersion() =
+        BackupFileException("This backup was made by a newer version of JUST DO IT. Update the app, then import it.")
 
     private fun <T> readArray(reader: JsonReader, item: (JsonReader) -> T): List<T> {
         val result = ArrayList<T>()
@@ -301,7 +310,7 @@ object BackupFormat {
             if (title !is TextCheck.Valid || title.text != task.title) throw damaged()
             val note = TextRules.checkNote(task.note)
             if (note !is NoteCheck.Valid || note.note != task.note) throw damaged()
-            if (task.repeatInterval < 1 || task.repeatWeekdays !in 0..127) throw damaged()
+            if (task.repeatInterval !in 1..TaskRepository.MAX_REPEAT_INTERVAL || task.repeatWeekdays !in 0..127) throw damaged()
             if (task.repeatType == RepeatType.WEEKLY && task.repeatWeekdays == 0) throw damaged()
             if ((task.trashedAt == null) != (task.trashBatch == null)) throw damaged()
         }

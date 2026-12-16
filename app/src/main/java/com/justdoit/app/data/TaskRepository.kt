@@ -9,6 +9,7 @@ import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.RepeatType
 import com.justdoit.app.data.db.entity.TaskEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalTime
@@ -74,6 +75,13 @@ class TaskRepository @Inject constructor(
     fun observeTrash(): Flow<List<TaskEntity>> = tasks.observeTrash()
 
     /** Active tasks per list id. */
+    /**
+     * What the widget shows: the first [limit] active tasks and how many active tasks there
+     * are in all, read together so thousands of tasks never load just to draw a few rows.
+     */
+    fun observeWidgetTasks(limit: Int): Flow<Pair<List<TaskEntity>, Int>> =
+        combine(tasks.observeActiveFirst(limit), tasks.observeActiveCount()) { first, count -> first to count }
+
     fun observeActiveCounts(): Flow<Map<Long, Int>> =
         tasks.observeActiveCounts().map { rows -> rows.associate { it.listId to it.count } }
     fun observeChangeCounter(): Flow<Long> = stats.observeChangeCounter()
@@ -82,6 +90,7 @@ class TaskRepository @Inject constructor(
     suspend fun getLists(): List<ListEntity> = lists.getLists()
     suspend fun getDefaultList(): ListEntity? = lists.getDefault()
     suspend fun getTask(id: Long): TaskEntity? = tasks.getById(id)
+    fun observeTask(id: Long): Flow<TaskEntity?> = tasks.observeById(id)
     suspend fun changeCounter(): Long = stats.changeCounter()
 
     /**
@@ -116,13 +125,31 @@ class TaskRepository @Inject constructor(
      * The reminders to schedule (after a reboot, a time or time-zone change, an app update).
      * Only reads: rescheduling never changes a task, so `updated_at` stays as it was.
      */
-    suspend fun remindersToSchedule(): List<ReminderSlot> {
+    suspend fun remindersToSchedule(): List<ReminderSlot> = remindersFrom(activeTasks())
+
+    /** Every active task (one read, shared by the reminders and the daily summary in a sync). */
+    suspend fun activeTasks(): List<TaskEntity> = tasks.getActive()
+
+    /** The future reminders among [active] (from [activeTasks]). */
+    fun remindersFrom(active: List<TaskEntity>): List<ReminderSlot> {
         val now = time.nowMillis()
-        return tasks.getActive().mapNotNull { task ->
+        return active.mapNotNull { task ->
             val at = reminderAt(task)
             // Already due: it shows as overdue, no notification.
             if (at > now) ReminderSlot(task.id, at) else null
         }
+    }
+
+    /**
+     * Active tasks whose reminder falls in [fromMillis]..[toMillis]: the reminders due at the
+     * same minute as an alarm that just fired. Reads only tasks due around then (or snoozed).
+     */
+    suspend fun remindersDueBetween(fromMillis: Long, toMillis: Long): List<TaskEntity> {
+        val zone = time.zone()
+        val firstDay = java.time.Instant.ofEpochMilli(fromMillis).atZone(zone).toLocalDate().minusDays(1)
+        val lastDay = java.time.Instant.ofEpochMilli(toMillis).atZone(zone).toLocalDate().plusDays(1)
+        return tasks.getActiveDueOrSnoozedBetween(firstDay, lastDay, fromMillis, toMillis)
+            .filter { reminderAt(it) in fromMillis..toMillis }
     }
 
     /** When a task's due date and time is, in the phone's current time zone. */
@@ -132,18 +159,18 @@ class TaskRepository @Inject constructor(
     /** When a task reminds: at its due time, or when its snooze ends if that's later. */
     fun reminderAt(task: TaskEntity): Long = maxOf(dueMillis(task), task.snoozedUntil ?: Long.MIN_VALUE)
 
-    /** Active tasks whose due date and time have passed, oldest first. */
-    suspend fun overdueTasks(): List<TaskEntity> = dailySummary().overdue
-
     /**
      * The daily summary's tasks: the overdue ones (oldest first), then the rest of today's
      * (by time). Only active tasks.
      */
-    suspend fun dailySummary(): DailySummary {
+    suspend fun dailySummary(): DailySummary = dailySummaryFrom(activeTasks())
+
+    /** The daily summary from [active] (from [activeTasks]). */
+    fun dailySummaryFrom(active: List<TaskEntity>): DailySummary {
         val now = time.nowMillis()
         val today = time.today()
-        val active = tasks.getActive().sortedWith(compareBy({ it.dueDate }, { it.dueTime }))
-        val (overdue, notYet) = active.partition { dueMillis(it) < now }
+        val sorted = active.sortedWith(compareBy({ it.dueDate }, { it.dueTime }))
+        val (overdue, notYet) = sorted.partition { dueMillis(it) < now }
         return DailySummary(overdue = overdue, dueToday = notYet.filter { it.dueDate == today })
     }
 
@@ -291,7 +318,7 @@ class TaskRepository @Inject constructor(
     suspend fun moveTasks(taskIds: List<Long>, listId: Long): Map<Long, Long> = db.withTransaction {
         listInUse(listId)
         val now = time.nowMillis()
-        tasks.getByIds(taskIds).filter { !it.isTrashed && it.listId != listId }.associate { task ->
+        tasksByIds(taskIds).filter { !it.isTrashed && it.listId != listId }.associate { task ->
             tasks.update(task.copy(listId = listId, updatedAt = now))
             task.id to task.listId
         }
@@ -371,7 +398,7 @@ class TaskRepository @Inject constructor(
     suspend fun trashTasks(taskIds: List<Long>): String = db.withTransaction {
         val now = time.nowMillis()
         val batch = newUid()
-        tasks.getByIds(taskIds).filter { !it.isTrashed }.forEach {
+        tasksByIds(taskIds).filter { !it.isTrashed }.forEach {
             tasks.update(it.copy(trashedAt = now, trashBatch = batch, updatedAt = now))
         }
         batch
@@ -380,7 +407,7 @@ class TaskRepository @Inject constructor(
     /** Restores tasks from Trash. A task whose list is in Trash brings the list back too. */
     suspend fun restoreTasks(taskIds: List<Long>) = db.withTransaction {
         val now = time.nowMillis()
-        tasks.getByIds(taskIds).filter { it.isTrashed }.forEach { task ->
+        tasksByIds(taskIds).filter { it.isTrashed }.forEach { task ->
             restoreListOfTask(task, now)
             tasks.update(task.copy(trashedAt = null, trashBatch = null, updatedAt = now))
         }
@@ -444,6 +471,13 @@ class TaskRepository @Inject constructor(
     // =========================================================================================
     // Helpers
     // =========================================================================================
+
+    /**
+     * Tasks by id, read [MAX_IDS_PER_QUERY] ids at a time: SQLite on Android 8-10 allows at most
+     * 999 values in one `IN (…)`, and a selection can be larger.
+     */
+    private suspend fun tasksByIds(ids: List<Long>): List<TaskEntity> =
+        ids.distinct().chunked(MAX_IDS_PER_QUERY).flatMap { tasks.getByIds(it) }
 
     private data class CheckedDraft(val title: String, val note: String?, val interval: Int, val weekdays: Int)
 

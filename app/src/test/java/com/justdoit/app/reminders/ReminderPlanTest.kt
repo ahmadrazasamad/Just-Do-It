@@ -55,4 +55,30 @@ class ReminderPlanTest {
         assertEquals("A, B, C", ReminderPlan.summaryText(listOf("A", "B", "C")))
         assertEquals("A, B, C, …", ReminderPlan.summaryText(listOf("A", "B", "C", "D")))
     }
+
+    @Test
+    fun `the summary shows at most once a day`() {
+        val nine = LocalTime.of(9, 0)
+        val ten = LocalTime.of(10, 0)
+        val today = java.time.LocalDate.parse("2026-12-11")
+        // Shown at 9:00, then the time is changed to 10:00: not again today.
+        assertEquals(at("2026-12-12T10:00"), ReminderPlan.nextSummary(at("2026-12-11T09:30"), ten, zone, shownOn = today))
+        // Not shown yet today: today at 10:00.
+        assertEquals(at("2026-12-11T10:00"), ReminderPlan.nextSummary(at("2026-12-11T09:30"), ten, zone, shownOn = today.minusDays(1)))
+        assertEquals(at("2026-12-11T10:00"), ReminderPlan.nextSummary(at("2026-12-11T09:30"), ten, zone, shownOn = null))
+        // A time zone further west makes 9:00 come round again: still once.
+        val west = ZoneId.of("Europe/London")
+        val nineInLondon = java.time.LocalDateTime.parse("2026-12-11T09:00").atZone(west).toInstant().toEpochMilli()
+        assertTrue(ReminderPlan.nextSummary(at("2026-12-11T09:05"), nine, west, shownOn = today) > nineInLondon)
+    }
+
+    @Test
+    fun `after a restart a missed summary shows once`() {
+        val nine = LocalTime.of(9, 0)
+        val today = java.time.LocalDate.parse("2026-12-11")
+        assertTrue(ReminderPlan.summaryMissedToday(at("2026-12-11T09:40"), nine, zone, shownOn = today.minusDays(1)))
+        assertTrue(ReminderPlan.summaryMissedToday(at("2026-12-11T09:00"), nine, zone, shownOn = null))
+        assertFalse("already shown today", ReminderPlan.summaryMissedToday(at("2026-12-11T09:40"), nine, zone, shownOn = today))
+        assertFalse("not its time yet", ReminderPlan.summaryMissedToday(at("2026-12-11T08:40"), nine, zone, shownOn = null))
+    }
 }

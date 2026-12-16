@@ -1,39 +1,46 @@
 package com.justdoit.app.ui.main
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,16 +57,12 @@ import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogDate
 import com.justdoit.app.ui.common.DuePickerDialogTime
 import com.justdoit.app.ui.common.ListMenuItems
-import com.justdoit.app.ui.common.rememberOpenAfterKeyboard
 import com.justdoit.app.ui.common.ListMenuMaxHeight
 import com.justdoit.app.ui.common.ScrollToSelected
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
 import com.justdoit.app.ui.common.counterText
 import com.justdoit.app.ui.common.limitInput
 import com.justdoit.app.ui.common.rememberDueFormat
+import com.justdoit.app.ui.common.rememberOpenAfterKeyboard
 import com.justdoit.app.ui.common.suggestedDialTime
 import com.justdoit.app.ui.theme.JustDoItTheme
 import java.time.LocalDate
@@ -111,15 +114,28 @@ fun QuickAddSheet(
         onSave(checked.text, list.id, date, due)
     }
 
+    // Closing (swipe down, tapping outside, Back) asks first only if something was typed; an
+    // empty sheet just closes. The sheet checks this before every attempt to hide it.
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
+    val typed by rememberUpdatedState(title.isNotBlank())
     // Opens fully (no half-open step), so the keyboard and the fields are visible at once.
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        confirmValueChange = { value ->
+            if (value == SheetValue.Hidden && typed) {
+                askDiscard = true
+                false
+            } else {
+                true
+            }
+        },
     )
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // Back reports a dismiss even when the sheet refused to hide: then it's waiting for the answer.
+    ModalBottomSheet(onDismissRequest = { if (!typed) onDismiss() }, sheetState = sheetState) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -192,6 +208,17 @@ fun QuickAddSheet(
         }
     }
 
+    if (askDiscard) {
+        AlertDialog(
+            onDismissRequest = { askDiscard = false },
+            title = { Text("Discard this task?") },
+            text = { Text("What you typed will be lost.") },
+            confirmButton = {
+                TextButton(onClick = { askDiscard = false; onDismiss() }) { Text("Discard", color = JustDoItTheme.brandColors.overdue) }
+            },
+            dismissButton = { TextButton(onClick = { askDiscard = false }) { Text("Keep editing") } },
+        )
+    }
     if (pickDate) DuePickerDialogDate(initial = date, onPicked = { date = it }, onDismiss = { pickDate = false })
     if (pickTime) DuePickerDialogTime(initial = time ?: suggestedDialTime(), onPicked = { time = it }, onDismiss = { pickTime = false })
 }

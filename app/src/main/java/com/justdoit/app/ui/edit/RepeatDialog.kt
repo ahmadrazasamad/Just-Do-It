@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +51,8 @@ import com.justdoit.app.data.db.entity.IfMissed
 import com.justdoit.app.data.db.entity.RepeatType
 import com.justdoit.app.ui.common.RepeatChoice
 import com.justdoit.app.ui.common.RepeatText
+import com.justdoit.app.ui.theme.JustDoItTheme
+import com.justdoit.app.ui.theme.inHeadingFont
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -119,13 +122,13 @@ fun RepeatDialog(
 
                 if (type != RepeatType.NONE) {
                     Text(
-                        if (problem == null) RepeatText.describe(choice, due) else problem,
+                        if (problem == null) RepeatText.describe(choice, due, LocalConfiguration.current.locales[0]) else problem,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (problem == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color = if (problem == null) MaterialTheme.colorScheme.primary else JustDoItTheme.brandColors.warning,
                     )
                     HorizontalDivider()
                     Column(Modifier.selectableGroup()) {
-                        Text("If I miss some", style = MaterialTheme.typography.titleSmall)
+                        Text("If I miss some", style = MaterialTheme.typography.titleSmall.inHeadingFont())
                         MissedOption(
                             IfMissed.SKIP,
                             "After a late completion, the next one is the next date from today on.",
@@ -149,40 +152,47 @@ fun RepeatDialog(
 
 @Composable
 private fun WeekdayPicker(weekdays: Int, onChange: (Int) -> Unit) {
-    val locale = Locale.getDefault()
-    // Seven equal cells across the dialog's width (a dialog is too narrow for seven 48dp
-    // squares); each cell is 48dp tall and as wide as fits.
-    Row(Modifier.fillMaxWidth()) {
-        RepeatText.WEEK.forEach { day ->
-            val on = Weekdays.contains(weekdays, day)
-            val colors = MaterialTheme.colorScheme
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .toggleable(
-                        value = on,
-                        role = Role.Checkbox,
-                        onValueChange = { onChange(if (it) weekdays or Weekdays.bit(day) else weekdays and Weekdays.bit(day).inv()) },
-                    )
-                    .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(if (on) colors.primary else Color.Transparent)
-                        .border(1.dp, if (on) colors.primary else colors.outline, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        day.getDisplayName(TextStyle.NARROW, locale),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (on) colors.onPrimary else colors.onSurface,
-                    )
-                }
+    // The phone's language, read in composition so the names follow a change of language.
+    val locale = LocalConfiguration.current.locales[0]
+    // Two rows (4 + 3), so every day is a full 48dp touch target: the dialog is too narrow for
+    // seven 48dp cells in one row.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        RepeatText.WEEK.chunked(4).forEach { row ->
+            Row {
+                row.forEach { day -> DayToggle(day, weekdays, locale, onChange) }
             }
+        }
+    }
+}
+
+@Composable
+private fun DayToggle(day: java.time.DayOfWeek, weekdays: Int, locale: Locale, onChange: (Int) -> Unit) {
+    val on = Weekdays.contains(weekdays, day)
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(width = 56.dp, height = 48.dp)
+            .toggleable(
+                value = on,
+                role = Role.Checkbox,
+                onValueChange = { onChange(if (it) weekdays or Weekdays.bit(day) else weekdays and Weekdays.bit(day).inv()) },
+            )
+            .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (on) colors.primary else Color.Transparent)
+                .border(1.dp, if (on) colors.primary else colors.outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                day.getDisplayName(TextStyle.NARROW, locale),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (on) colors.onPrimary else colors.onSurface,
+            )
         }
     }
 }

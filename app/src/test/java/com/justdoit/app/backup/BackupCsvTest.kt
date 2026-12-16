@@ -41,7 +41,7 @@ class BackupCsvTest {
 
     @Test
     fun `commas, quotes and line breaks are quoted`() {
-        val lines = String(csv(task(1, "Buy \"good\" bread", note = "Two lines\nhere")), Charsets.UTF_8).removePrefix("﻿").split("\r\n")
+        val lines = String(csv(task(1, "Buy \"good\" bread", note = "Two lines\nhere")), Charsets.UTF_8).removePrefix("\uFEFF").split("\r\n")
         assertEquals(BackupCsv.HEADER.joinToString(","), lines[0])
         assertTrue(lines[1].startsWith("\"Personal, home\",\"Buy \"\"good\"\" bread\",\"Two lines\nhere\",Active,2026-12-20,09:05,Every 2 days,Skip to the next one,"))
     }
@@ -52,5 +52,29 @@ class BackupCsvTest {
         val line = String(csv(done), Charsets.UTF_8).split("\r\n")[1]
         assertTrue(line.contains(",Completed,"))
         assertTrue(line.contains("2025-12-06 05:46"))
+    }
+
+    @Test
+    fun `a list with no tasks still gets a row`() {
+        val empty = list.copy(id = 2, uid = "list-empty", name = "Packing", sortOrder = 9)
+        val text = String(
+            ByteArrayOutputStream().also { BackupCsv.write(it, listOf(list, empty), listOf(task(1, "Milk")), ZoneOffset.UTC) }.toByteArray(),
+            Charsets.UTF_8,
+        )
+        val lines = text.removePrefix("\uFEFF").split("\r\n").filter { it.isNotEmpty() }
+        assertEquals(3, lines.size) // header, Milk, the empty list
+        val row = lines[2].split(",")
+        assertEquals(BackupCsv.HEADER.size, row.size)
+        assertEquals("Packing", row.first())
+        assertEquals("list-empty", row.last())
+        assertTrue(row.subList(1, row.size - 1).all { it.isEmpty() })
+        assertTrue(text.endsWith("\r\n"))
+    }
+
+    @Test
+    fun `cells that look like formulas are written as text`() {
+        assertEquals("'+92 300 1234567,'=2 apples,'-5 kg,'@home,a=b\r\n", BackupCsv.row(listOf("+92 300 1234567", "=2 apples", "-5 kg", "@home", "a=b")))
+        // Quoted too when needed: the ' goes inside the quotes.
+        assertEquals("\"'=SUM(A1,A2)\"\r\n", BackupCsv.row(listOf("=SUM(A1,A2)")))
     }
 }

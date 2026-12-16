@@ -280,6 +280,19 @@ class TaskRulesTest : DbTestBase() {
         assertEquals(before, after)
     }
 
+    @Test
+    fun `move, trash and restore work on more than 999 tasks at once`() = runBlocking {
+        val ids = (1..1_200).map { repo.addTask(draft(title = "Task $it")).id }
+        val work = list("Work")
+
+        repo.moveTasks(ids, work.id)
+        assertEquals(1_200L, longQuery("SELECT COUNT(*) FROM tasks WHERE list_id = ${work.id}"))
+        repo.trashTasks(ids)
+        assertEquals(1_200L, longQuery("SELECT COUNT(*) FROM tasks WHERE trashed_at IS NOT NULL"))
+        repo.restoreTasks(ids)
+        assertEquals(0L, longQuery("SELECT COUNT(*) FROM tasks WHERE trashed_at IS NOT NULL"))
+    }
+
     private fun longQueryOrNull(query: String): Long? =
         sql.query(query).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
 }

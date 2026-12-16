@@ -138,6 +138,36 @@ class BackupImportTest : DbTestBase() {
     }
 
     @Test
+    fun `a newer version's file with a new value says newer version, not damaged`() = runBlocking {
+        fillWithEverything()
+        val json = export().toString(Charsets.UTF_8)
+        // What a later version might write: version 2 and a repeat type this version doesn't know.
+        val newer = json.replaceFirst(Regex("\"schemaVersion\":\\s*1"), "\"schemaVersion\":2")
+            .replaceFirst(Regex("\"repeatType\":\\s*\"[A-Z_]+\""), "\"repeatType\":\"HOURLY\"")
+        assertTrue(newer.contains("HOURLY") && newer.contains("\"schemaVersion\":2"))
+        try {
+            read(newer.toByteArray())
+            fail("Accepted")
+        } catch (e: BackupFileException) {
+            assertTrue(e.message, e.message!!.contains("newer version"))
+        }
+    }
+
+    @Test
+    fun `a repeat interval above 999 is refused as damaged`() = runBlocking {
+        fillWithEverything()
+        val json = export().toString(Charsets.UTF_8)
+        val edited = json.replaceFirst(Regex("\"repeatInterval\":\\s*\\d+"), "\"repeatInterval\":100000")
+        assertTrue(edited.contains("100000"))
+        try {
+            read(edited.toByteArray())
+            fail("Accepted")
+        } catch (e: BackupFileException) {
+            assertTrue(e.message, e.message!!.contains("damaged"))
+        }
+    }
+
+    @Test
     fun `a backup from a newer app version is refused`() {
         val newer = """{"format":"justdoit-backup","schemaVersion":99,"lists":[],"tasks":[]}"""
         try {
@@ -177,7 +207,9 @@ class BackupImportTest : DbTestBase() {
         val result = otherStore.merge(backup)
 
         // The six starting lists exist on both "phones" with different UUIDs: combined, not doubled.
-        assertEquals(5, result.listsCombined) // Default, Education, Personal, Wishlist, Work (Shopping is in Trash)
+        // Default, Education, Personal, Wishlist and Work are matched by name (Shopping is in Trash);
+        // only those that got tasks count as combined (UI-003): Default, Personal and Work.
+        assertEquals(3, result.listsCombined)
         val names = otherRepo.getLists().map { it.name }
         assertEquals(listOf("Default", "Education", "Personal", "Shopping", "Wishlist", "Work", "Ideas"), names)
         assertEquals(backup.tasks.size, result.tasksAdded)
@@ -187,6 +219,20 @@ class BackupImportTest : DbTestBase() {
         assertEquals(2, result.listsAdded) // "Ideas", and the deleted "Shopping" (in Trash, with its tasks)
         // The phone's default list stays the default.
         assertEquals("Default", otherRepo.getDefaultList()!!.name)
+    }
+
+    @Test
+    fun `merging the same file again reports no combined lists`() = runBlocking {
+        fillWithEverything()
+        val backup = read(export())
+        otherStore.merge(backup)
+
+        val again = otherStore.merge(backup)
+
+        assertEquals(0, again.listsCombined)
+        assertEquals(0, again.listsAdded)
+        assertEquals(0, again.tasksAdded)
+        assertEquals(0, again.tasksUpdated)
     }
 
     @Test

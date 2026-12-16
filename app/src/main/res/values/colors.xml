@@ -5,7 +5,6 @@
     <color name="brand_blue">#FF0A70FF</color>
     <color name="brand_navy">#FF0B1220</color>
     <color name="brand_off_white">#FFF6F9FC</color>
-    <color name="brand_slate">#FF5B6B82</color>
     <color name="brand_coral">#FFFF5C6C</color>
 
     <!-- Logo colors: ring is always cyan; check mark and text are blue here, white in values-night. -->

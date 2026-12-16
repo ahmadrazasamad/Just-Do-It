@@ -94,7 +94,7 @@ class Phase6TextTest {
     fun `set to Never, there's no countdown`() {
         assertEquals("Deleted 26 days ago", TrashTexts.countdown(trashedDaysAgo(26), today, ZoneOffset.UTC, false))
         assertEquals("", TrashTexts.movedSuffix(false))
-        assertEquals(" · deleted for good in 30 days", TrashTexts.movedSuffix(true))
+        assertEquals(" · permanently deleted in 30 days", TrashTexts.movedSuffix(true))
     }
 
     @Test

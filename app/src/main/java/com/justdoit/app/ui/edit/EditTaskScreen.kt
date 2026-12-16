@@ -3,6 +3,7 @@ package com.justdoit.app.ui.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,14 +22,14 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.semantics.contentDescription
-import com.justdoit.app.ui.common.ListDropdownField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,20 +37,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogDate
 import com.justdoit.app.ui.common.DuePickerDialogTime
+import com.justdoit.app.ui.common.ListDropdownField
 import com.justdoit.app.ui.common.RepeatText
 import com.justdoit.app.ui.common.RingCheckbox
 import com.justdoit.app.ui.common.counterText
@@ -57,6 +63,7 @@ import com.justdoit.app.ui.common.limitInput
 import com.justdoit.app.ui.common.rememberDueFormat
 import com.justdoit.app.ui.common.suggestedDialTime
 import com.justdoit.app.ui.theme.JustDoItTheme
+import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -69,6 +76,10 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     val closed by viewModel.closed.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val gone by viewModel.gone.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    // A refused save or delete is explained here, and the screen stays open.
+    LaunchedEffect(viewModel) { viewModel.errors.collectLatest { snackbar.showSnackbar(it, withDismissAction = true) } }
     val format = rememberDueFormat()
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
@@ -86,7 +97,8 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 title = { Text(if (viewModel.taskId == null) "New task" else "Edit task") },
-                actions = {
+                actions = actions@{
+                    if (gone != null) return@actions
                     if (viewModel.taskId != null) {
                         IconButton(onClick = viewModel::delete, enabled = !busy) {
                             Icon(Icons.Filled.Delete, contentDescription = "Move to Trash", tint = JustDoItTheme.brandColors.overdue.copy(alpha = if (busy) 0.38f else 1f))
@@ -96,7 +108,14 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        gone?.let { reason ->
+            Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(reason, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+            return@Scaffold
+        }
         if (!loaded) return@Scaffold
         Column(
             Modifier
@@ -152,7 +171,7 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
             ) {
                 Icon(AppIcons.Repeat, contentDescription = null, modifier = Modifier.padding(end = 12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(RepeatText.describe(form.repeat, form.repeatDate), style = MaterialTheme.typography.bodyLarge)
+                    Text(RepeatText.describe(form.repeat, form.repeatDate, LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.bodyLarge)
                     if (form.repeat.repeats) {
                         Text(
                             "If I miss some: " + RepeatText.ifMissed(form.repeat.ifMissed).replaceFirstChar { it.lowercase() },
@@ -206,7 +225,7 @@ fun EditTaskScreen(viewModel: EditTaskViewModel, onClose: () -> Unit) {
             onDismissRequest = { askDiscard = false },
             title = { Text("Discard changes?") },
             text = { Text("What you changed here won't be saved.") },
-            confirmButton = { TextButton(onClick = { askDiscard = false; onClose() }) { Text("Discard") } },
+            confirmButton = { TextButton(onClick = { askDiscard = false; onClose() }) { Text("Discard", color = JustDoItTheme.brandColors.overdue) } },
             dismissButton = { TextButton(onClick = { askDiscard = false }) { Text("Keep editing") } },
         )
     }

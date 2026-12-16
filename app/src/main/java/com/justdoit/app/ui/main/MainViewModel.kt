@@ -4,19 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
-import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
-import com.justdoit.app.reminders.ReminderPrompt
-import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
 import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.TaskEntity
+import com.justdoit.app.data.userMessage
+import com.justdoit.app.reminders.ReminderPrompt
+import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.ui.common.DueGroup
 import com.justdoit.app.ui.common.DueGroups
 import com.justdoit.app.ui.common.UserMessage
 import com.justdoit.app.ui.common.UserMessages
+import com.justdoit.app.ui.common.countOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -133,7 +134,7 @@ class MainViewModel @Inject constructor(
         clearSelection()
         launchSafely {
             repo.trashTasks(ids)
-            val text = if (ids.size == 1) "Moved to Trash" else "Moved ${ids.size} tasks to Trash"
+            val text = if (ids.size == 1) "Moved to Trash" else "Moved ${countOf(ids.size, "task")} to Trash"
             messages.post(UserMessage(trashNotice.moved(text)) { repo.restoreTasks(ids) })
         }
     }
@@ -145,7 +146,7 @@ class MainViewModel @Inject constructor(
         launchSafely {
             val previous = repo.moveTasks(ids, target.id)
             if (previous.isEmpty()) return@launchSafely
-            val text = if (previous.size == 1) "Moved to ${target.name}" else "Moved ${previous.size} tasks to ${target.name}"
+            val text = if (previous.size == 1) "Moved to ${target.name}" else "Moved ${countOf(previous.size, "task")} to ${target.name}"
             messages.post(
                 UserMessage(text) {
                     previous.entries.groupBy({ it.value }, { it.key }).forEach { (listId, taskIds) ->

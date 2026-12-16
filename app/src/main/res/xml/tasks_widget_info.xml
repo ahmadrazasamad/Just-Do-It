@@ -3,6 +3,8 @@
     The home-screen widget (Glance). Resizable both ways, down to 2 cells wide (two app icons
     fit beside it on a 4-column home screen); 2 x 3 cells when first placed.
     updatePeriodMillis is 0: the widget follows the tasks itself (see WidgetRefresh).
+    The picker's preview: the logo on Android 8-11, a widget with example tasks on 12+
+    (previewLayout; Android 15+ draws TasksWidget.providePreview instead).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
@@ -12,6 +14,7 @@
     android:minResizeWidth="100dp"
     android:minResizeHeight="100dp"
     android:previewImage="@drawable/logo_full"
+    android:previewLayout="@layout/widget_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="2"
     android:targetCellHeight="3"

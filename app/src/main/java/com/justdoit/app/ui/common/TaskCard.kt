@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -30,8 +33,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 
 /**
  * A task as a card, like on the main screen, for Completed, Trash and Search. [leading] is the
@@ -105,27 +114,42 @@ fun SelectionMark(selected: Boolean) {
     }
 }
 
-/** The small grey line under a task's title: "Due … · List", with an optional repeat icon. */
+/**
+ * The small grey line under a task's title: "Due … ⟳ · List · Note" (the repeat icon, list name
+ * and note mark only when they apply). One line of text, so at any font size it stays on one
+ * line and ends with "…" when too long. [color] is for the due text (coral when overdue).
+ */
 @Composable
-fun TaskMeta(text: String, listName: String?, repeats: Boolean, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+fun TaskMeta(
+    text: String,
+    listName: String?,
+    repeats: Boolean,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    hasNote: Boolean = false,
+) {
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    val line = buildAnnotatedString {
+        withStyle(SpanStyle(color = color)) { append(text) }
         if (repeats) {
-            Icon(
-                AppIcons.Repeat,
-                contentDescription = "Repeats",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
-            )
+            append(" ")
+            appendInlineContent(REPEAT_ICON, "Repeats")
         }
-        if (listName != null) {
-            Text(
-                "· $listName",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        if (listName != null) append(" · $listName")
+        if (hasNote) append(" · Note")
     }
+    Text(
+        line,
+        style = MaterialTheme.typography.bodySmall,
+        color = grey,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        inlineContent = mapOf(
+            REPEAT_ICON to InlineTextContent(Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
+                Icon(AppIcons.Repeat, contentDescription = null, tint = grey, modifier = Modifier.fillMaxSize())
+            },
+        ),
+    )
 }
+
+private const val REPEAT_ICON = "repeat"
+

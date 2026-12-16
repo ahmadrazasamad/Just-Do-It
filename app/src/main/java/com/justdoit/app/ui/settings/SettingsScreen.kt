@@ -1,74 +1,68 @@
 package com.justdoit.app.ui.settings
 
-import com.justdoit.app.devtools.DevToolsEntryPoint
-import dagger.hilt.android.EntryPointAccessors
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Star
 import android.content.ActivityNotFoundException
 import android.content.Context
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.justdoit.app.data.db.entity.ListEntity
-import com.justdoit.app.speech.VoiceCheck
-import com.justdoit.app.speech.VoiceInfo
-import com.justdoit.app.ui.logo.FullLogo
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.Alignment
-import com.justdoit.app.data.TaskRepository
-import com.justdoit.app.data.settings.ThemeChoice
-import com.justdoit.app.data.settings.ThemeSetting
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.justdoit.app.data.TaskRepository
+import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.settings.SettingsStore
 import com.justdoit.app.data.settings.SummarySettings
+import com.justdoit.app.data.settings.ThemeChoice
+import com.justdoit.app.data.settings.ThemeSetting
+import com.justdoit.app.devtools.DevToolsEntryPoint
+import com.justdoit.app.speech.VoiceCheck
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DuePickerDialogTime
 import com.justdoit.app.ui.common.ShowMessages
@@ -76,10 +70,16 @@ import com.justdoit.app.ui.common.openNotificationSettings
 import com.justdoit.app.ui.common.rememberBatteryUnrestricted
 import com.justdoit.app.ui.common.rememberDueFormat
 import com.justdoit.app.ui.common.rememberNotificationAccess
+import com.justdoit.app.ui.logo.FullLogo
 import com.justdoit.app.ui.theme.JustDoItTheme
+import com.justdoit.app.ui.theme.inHeadingFont
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -97,13 +97,13 @@ class SettingsViewModel @Inject constructor(
     val readAloud: StateFlow<Boolean> =
         settings.readAloud.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    private val _voice = MutableStateFlow<VoiceInfo?>(null)
+    private val _canSpeak = MutableStateFlow<Boolean?>(null)
 
-    /** What the phone's voices can read (null while checking). */
-    val voice: StateFlow<VoiceInfo?> = _voice.asStateFlow()
+    /** Whether the phone has a text-to-speech voice (null while checking). */
+    val canSpeak: StateFlow<Boolean?> = _canSpeak.asStateFlow()
 
     init {
-        viewModelScope.launch { _voice.value = VoiceCheck.check(context) }
+        viewModelScope.launch { _canSpeak.value = VoiceCheck.canSpeak(context) }
     }
 
     fun setReadAloud(enabled: Boolean) {
@@ -154,7 +154,7 @@ fun SettingsScreen(
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val lists by viewModel.lists.collectAsStateWithLifecycle()
     val readAloud by viewModel.readAloud.collectAsStateWithLifecycle()
-    val voice by viewModel.voice.collectAsStateWithLifecycle()
+    val canSpeak by viewModel.canSpeak.collectAsStateWithLifecycle()
     var pickDefault by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -218,7 +218,7 @@ fun SettingsScreen(
                     if (access.enabled) {
                         Text("On: a reminder at each task's due time")
                     } else {
-                        Text("Off: tap to turn on. Tasks won't remind you.", color = JustDoItTheme.brandColors.overdue)
+                        Text("Off: tap to turn on. Tasks won't remind you.", color = JustDoItTheme.brandColors.warning)
                     }
                 },
             ) { Text("Notifications") }
@@ -233,18 +233,11 @@ fun SettingsScreen(
                 supportingContent = {
                     Column {
                         Text("Each reminder is also spoken (\"Reminder: Turn off geyser\"), and the daily summary with a word of encouragement. Never over other sound, and not on silent, vibrate or Do Not Disturb.")
-                        if (readAloud) {
-                            when (voice) {
-                                VoiceInfo.NO_URDU -> Text(
-                                    "Your phone has no Urdu voice, so a reminder with an Urdu title says \"You have a reminder\" instead of the title.",
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                VoiceInfo.NO_ENGINE -> Text(
-                                    "Your phone has no text-to-speech voice, so nothing can be read aloud. Install one (e.g. Speech Services by Google).",
-                                    color = JustDoItTheme.brandColors.overdue,
-                                )
-                                VoiceInfo.ALL_GOOD, null -> Unit
-                            }
+                        if (readAloud && canSpeak == false) {
+                            Text(
+                                "Your phone has no text-to-speech voice, so nothing can be read aloud. Install one (e.g. Speech Services by Google).",
+                                color = JustDoItTheme.brandColors.warning,
+                            )
                         }
                     }
                 },
@@ -277,7 +270,7 @@ fun SettingsScreen(
                     if (unrestricted) {
                         Text("Unrestricted: reminders arrive on time")
                     } else {
-                        Text("Optimized: Samsung may delay reminders. Tap for help.", color = JustDoItTheme.brandColors.overdue)
+                        Text("Optimized: Samsung may delay reminders. Tap for help.", color = JustDoItTheme.brandColors.warning)
                     }
                 },
             ) { Text("Battery usage") }
@@ -288,7 +281,7 @@ fun SettingsScreen(
             ListItem(
                 onClick = onTrash,
                 leadingContent = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                supportingContent = { Text("Restore deleted tasks and lists, or delete them for good") },
+                supportingContent = { Text("Restore deleted tasks and lists, or delete them permanently") },
             ) { Text("Open Trash") }
             ListItem(
                 onClick = { pickAutoEmpty = true },
@@ -363,7 +356,7 @@ private fun autoEmptyLabel(enabled: Boolean): String =
 internal fun SectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmall.inHeadingFont(),
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
     )
@@ -383,7 +376,8 @@ private fun <T> ChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            // Scrolls: there may be more lists than fit, or a large font.
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 options.forEach { (value, label) ->
                     Row(
                         Modifier

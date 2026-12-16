@@ -52,8 +52,11 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        // A notification or widget tap. (When restoring, the intent is the old one, already handled.)
-        val linked = savedInstanceState == null && links.handle(intent)
+        // A notification or widget tap. (When restoring, the intent is the old one, already handled.
+        // Reopening from Recents after the app was closed hands back the intent it was first
+        // started with; that link was used then, so it isn't followed again.)
+        val fromRecents = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        val linked = savedInstanceState == null && !fromRecents && links.handle(intent)
 
         // The app splash plays only when the app is opened from its icon: from a notification or
         // the widget, the user wants that task or screen straight away.

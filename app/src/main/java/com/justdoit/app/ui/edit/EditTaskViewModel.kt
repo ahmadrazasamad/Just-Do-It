@@ -4,27 +4,30 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.justdoit.app.data.DataRuleException
-import com.justdoit.app.data.userMessage
 import com.justdoit.app.data.NoteCheck
 import com.justdoit.app.data.TaskDraft
 import com.justdoit.app.data.TaskRepository
-import com.justdoit.app.reminders.ReminderPrompt
-import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.data.TextCheck
 import com.justdoit.app.data.TextRules
 import com.justdoit.app.data.TimeSource
-import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.IfMissed
+import com.justdoit.app.data.db.entity.ListEntity
 import com.justdoit.app.data.db.entity.RepeatType
 import com.justdoit.app.data.db.entity.TaskEntity
+import com.justdoit.app.data.userMessage
+import com.justdoit.app.reminders.ReminderPrompt
+import com.justdoit.app.trash.TrashNotice
 import com.justdoit.app.ui.common.RepeatChoice
 import com.justdoit.app.ui.common.UserMessage
 import com.justdoit.app.ui.common.UserMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -115,6 +118,17 @@ class EditTaskViewModel @Inject constructor(
 
     private var task: TaskEntity? = null
 
+    /**
+     * Why this task can't be edited: it was deleted, or it's in Trash (e.g. an old notification
+     * or widget row was tapped). The screen says so instead of sliding in and straight out.
+     */
+    private val _gone = MutableStateFlow<String?>(null)
+    val gone: StateFlow<String?> = _gone.asStateFlow()
+
+    /** A save or delete the database refused, shown on this screen (the screen stays open). */
+    private val _errors = Channel<String>(Channel.BUFFERED)
+    val errors: Flow<String> = _errors.receiveAsFlow()
+
     val hasChanges: Boolean get() = _form.value != initial
 
     init {
@@ -122,10 +136,11 @@ class EditTaskViewModel @Inject constructor(
             if (taskId != null) {
                 val existing = repo.getTask(taskId)
                 if (existing == null || existing.isTrashed) {
-                    _closed.value = true
+                    _gone.value = if (existing == null) "That task was deleted." else "That task is in Trash."
                     return@launch
                 }
                 task = existing
+                viewModelScope.launch { followFinished(existing.id) }
                 if (!restored) {
                     val form = EditForm(
                         title = existing.title,
@@ -154,6 +169,23 @@ class EditTaskViewModel @Inject constructor(
                 )
             }
             _loaded.value = true
+        }
+    }
+
+    /**
+     * While the screen is open, "Task finished?" follows the task when it's completed (or made
+     * active again) somewhere else, such as Done on its reminder. A box the user changed here
+     * is left as they set it, and the other fields are never touched.
+     */
+    private suspend fun followFinished(id: Long) {
+        repo.observeTask(id).collect { latest ->
+            val known = task
+            if (latest == null || latest.isTrashed || known == null || _closed.value) return@collect
+            task = latest
+            if (latest.isCompleted == known.isCompleted || _form.value.finished != initial.finished) return@collect
+            initial = initial.copy(finished = latest.isCompleted)
+            savedState[KEY_INITIAL] = EditFormState.of(initial)
+            update(_form.value.copy(finished = latest.isCompleted))
         }
     }
 
@@ -195,7 +227,7 @@ class EditTaskViewModel @Inject constructor(
                 _closed.value = true
             } catch (e: DataRuleException) {
                 _busy.value = false // let the user fix it and try again
-                messages.post(UserMessage(e.rule.userMessage()))
+                _errors.send(e.rule.userMessage())
             }
         }
     }
@@ -237,7 +269,13 @@ class EditTaskViewModel @Inject constructor(
         if (_busy.value) return
         _busy.value = true
         viewModelScope.launch {
-            repo.trashTasks(listOf(id))
+            try {
+                repo.trashTasks(listOf(id))
+            } catch (e: DataRuleException) {
+                _busy.value = false
+                _errors.send(e.rule.userMessage())
+                return@launch
+            }
             messages.post(UserMessage(trashNotice.moved("Moved to Trash")) { repo.restoreTasks(listOf(id)) })
             _closed.value = true
         }

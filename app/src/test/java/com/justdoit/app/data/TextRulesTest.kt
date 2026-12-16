@@ -72,4 +72,20 @@ class TextRulesTest {
         assertEquals("👨‍👩‍👧👍🏽", TextRules.takeVisible("👨‍👩‍👧👍🏽🇵🇰", 2))
         assertEquals("abc", TextRules.takeVisible("abc", 10))
     }
+
+    @Test
+    fun `only invisible characters is blank`() {
+        for (invisible in listOf("\u200B", "\u200B\u200C\u200D", " \u2060 ", "\uFEFF", "\u00AD", "\u200D\n\u200B")) {
+            assertEquals(invisible, TextCheck.Invalid(TextProblem.BLANK), TextRules.checkTitle(invisible))
+            assertEquals(invisible, TextCheck.Invalid(TextProblem.BLANK), TextRules.checkListName(invisible))
+        }
+    }
+
+    @Test
+    fun `a joiner inside real emoji or text is fine`() {
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67" // 👨‍👩‍👧
+        assertEquals(TextCheck.Valid(family), TextRules.checkTitle(family))
+        assertEquals(TextCheck.Valid("Pay\u200Bbill"), TextRules.checkTitle("Pay\u200Bbill"))
+        assertEquals(TextCheck.Valid("\u200BShop"), TextRules.checkListName("\u200BShop"))
+    }
 }

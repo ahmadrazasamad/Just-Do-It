@@ -157,6 +157,42 @@ class EditTaskViewModelTest : DbTestBase() {
     }
 
     @Test
+    fun taskFinishedFollowsDoneFromTheReminder() = runBlocking {
+        val task = repo.addTask(draft(title = "Upload the assignment"))
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id))
+        withTimeout(5_000) { vm.loaded.first { it } }
+        vm.update(vm.form.value.copy(title = "Upload the report"))
+
+        // Done on the reminder while the screen is open: the box ticks, the typed title stays,
+        // and the tick doesn't count as the user's change.
+        repo.completeTask(task.id)
+        withTimeout(5_000) { vm.form.first { it.finished } }
+        assertEquals("Upload the report", vm.form.value.title)
+        vm.update(vm.form.value.copy(title = "Upload the assignment"))
+        assertFalse(vm.hasChanges)
+
+        // Made active again somewhere else: the box follows back.
+        repo.uncompleteTask(task.id)
+        withTimeout(5_000) { vm.form.first { !it.finished } }
+        Unit
+    }
+
+    @Test
+    fun aTaskFinishedBoxTheUserChangedIsKept() = runBlocking {
+        val task = repo.addTask(draft(title = "Gym"))
+        repo.completeTask(task.id)
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id))
+        withTimeout(5_000) { vm.loaded.first { it } }
+        vm.update(vm.form.value.copy(finished = false)) // the user unticks it here
+
+        repo.uncompleteTask(task.id)
+        repo.completeTask(task.id)
+        Thread.sleep(300)
+        assertFalse("The user's own choice wins", vm.form.value.finished)
+        assertTrue(vm.hasChanges)
+    }
+
+    @Test
     fun untickingAFinishedTaskAndSavingMakesItActive() = runBlocking {
         val task = repo.addTask(draft(title = "Pay rent"))
         repo.completeTask(task.id)
@@ -229,5 +265,35 @@ class EditTaskViewModelTest : DbTestBase() {
 
         assertEquals(listOf("Call the plumber again"), activeTitles())
         assertEquals(1L, longQuery("SELECT COUNT(*) FROM tasks"))
+    }
+
+    @Test
+    fun aTaskThatIsGoneOrInTrashSaysSoInsteadOfClosing() = runBlocking {
+        val trashed = repo.addTask(draft(title = "Old idea"))
+        repo.trashTasks(listOf(trashed.id))
+        val inTrash = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to trashed.id))
+        assertEquals("That task is in Trash.", withTimeout(5_000) { inTrash.gone.first { it != null } })
+        assertFalse(inTrash.closed.value)
+
+        val missing = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to 999L))
+        assertEquals("That task was deleted.", withTimeout(5_000) { missing.gone.first { it != null } })
+        assertFalse(missing.closed.value)
+    }
+
+    @Test
+    fun aRefusedSaveIsExplainedOnTheEditScreen() = runBlocking {
+        val shared = UserMessages()
+        val task = repo.addTask(draft(title = "Call the plumber"))
+        val vm = viewModel(mapOf(EditTaskViewModel.ARG_TASK_ID to task.id), shared)
+        withTimeout(5_000) { vm.loaded.first { it } }
+        vm.update(vm.form.value.copy(title = "Call the plumber today"))
+        repo.trashTasks(listOf(task.id)) // deleted meanwhile (e.g. from the notification)
+
+        vm.save()
+
+        val error = withTimeout(5_000) { vm.errors.first() }
+        assertTrue(error, error.isNotBlank())
+        assertFalse("The screen stays open", vm.closed.value)
+        assertFalse("Save can be tried again", vm.busy.value)
     }
 }

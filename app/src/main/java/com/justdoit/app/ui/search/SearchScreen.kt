@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +54,8 @@ import com.justdoit.app.trash.TrashTexts
 import com.justdoit.app.trash.deleteForeverText
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DueFormat
-import com.justdoit.app.ui.common.DueGroups
 import com.justdoit.app.ui.common.DueGroup
+import com.justdoit.app.ui.common.DueGroups
 import com.justdoit.app.ui.common.Highlight
 import com.justdoit.app.ui.common.RingCheckbox
 import com.justdoit.app.ui.common.SearchField
@@ -90,7 +91,10 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit, onOpenTask: (Lo
     val autoEmpty by viewModel.trashAutoEmpty.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val focus = remember { FocusRequester() }
-    var confirmDelete by remember { mutableStateOf<TaskEntity?>(null) }
+    // Which task "Delete forever" asks about: its id, title and whether it was completed, so the
+    // question survives rotation.
+    var confirmDelete by rememberSaveable { mutableStateOf<Triple<Long, String, Boolean>?>(null) }
+    val listNames by viewModel.listNames.collectAsStateWithLifecycle()
 
     ShowMessages(viewModel.messages, snackbar, viewModel::undo)
     // The keyboard comes up when Search opens with nothing typed.
@@ -120,7 +124,7 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit, onOpenTask: (Lo
                 current == null -> Unit
                 current.tasks.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        if (current.query.isBlank()) "No ${status.label.lowercase()} tasks here" else "No tasks match \"${current.query.trim()}\"",
+                        if (current.query.isBlank()) emptyText(status) else "No tasks match \"${current.query.trim()}\"",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -129,29 +133,38 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit, onOpenTask: (Lo
                 else -> Results(
                     results = current,
                     showList = listId == SearchViewModel.ALL,
-                    listNames = lists.associate { it.id to it.name },
+                    // Lists in Trash too, so a task in Trash still says which list it was in.
+                    listNames = listNames,
                     autoEmpty = autoEmpty,
                     viewModel = viewModel,
                     onOpenTask = onOpenTask,
-                    onDeleteForever = { confirmDelete = it },
+                    onDeleteForever = { confirmDelete = Triple(it.id, it.title, it.isCompleted) },
                 )
             }
         }
     }
 
-    confirmDelete?.let { task ->
+    confirmDelete?.let { (taskId, title, completed) ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete \"${task.title}\" forever?", maxLines = 3, overflow = TextOverflow.Ellipsis) },
-            text = { Text(deleteForeverText(1, if (task.isCompleted) 1 else 0)) },
+            title = { Text("Delete \"$title\" forever?", maxLines = 3, overflow = TextOverflow.Ellipsis) },
+            text = { Text(deleteForeverText(1, if (completed) 1 else 0)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.deleteForever(task); confirmDelete = null }) {
+                TextButton(onClick = { viewModel.deleteForever(taskId, title); confirmDelete = null }) {
                     Text("Delete forever", color = JustDoItTheme.brandColors.overdue)
                 }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** What an empty search with nothing typed says, for each status. */
+private fun emptyText(status: SearchStatus): String = when (status) {
+    SearchStatus.ALL -> "No tasks here"
+    SearchStatus.ACTIVE -> "No active tasks here"
+    SearchStatus.COMPLETED -> "No completed tasks here"
+    SearchStatus.TRASH -> "No tasks in Trash here"
 }
 
 /** Status chips, then the list filter as a chip with a menu. */
@@ -173,11 +186,11 @@ private fun Filters(
                 FilterChip(
                     selected = listName != null,
                     onClick = { listMenu = true },
-                    label = { Text(listName ?: "All lists", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(listName ?: "All Tasks", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
                 )
                 DropdownMenu(expanded = listMenu, onDismissRequest = { listMenu = false }) {
-                    DropdownMenuItem(text = { Text("All lists") }, onClick = { onList(null); listMenu = false })
+                    DropdownMenuItem(text = { Text("All Tasks") }, onClick = { onList(null); listMenu = false })
                     lists.forEach { (id, name) ->
                         DropdownMenuItem(text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, onClick = { onList(id); listMenu = false })
                     }
@@ -308,6 +321,8 @@ private fun ResultRow(
             Text(
                 Highlight.annotate(task.title, titleRanges, mark),
                 style = MaterialTheme.typography.bodyLarge,
+                // A completed task's title is slate gray, as on the Completed screen.
+                color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -331,7 +346,7 @@ private fun ResultRow(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text("Restore") },
-                    leadingIcon = { Icon(AppIcons.RestoreFromTrash, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.Restore, contentDescription = null) },
                     onClick = { menu = false; onRestoreFromTrash() },
                 )
                 DropdownMenuItem(

@@ -10,10 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.justdoit.app.ui.common.AppIcons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.justdoit.app.data.db.entity.TaskEntity
 import com.justdoit.app.ui.common.RingCheckbox
 import com.justdoit.app.ui.common.SelectionMark
+import com.justdoit.app.ui.common.TaskMeta
 import com.justdoit.app.ui.theme.JustDoItTheme
 import kotlinx.coroutines.delay
 
@@ -109,37 +107,13 @@ fun TaskRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = dueText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (overdue) JustDoItTheme.brandColors.overdue else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (task.repeats) {
-                        Icon(
-                            AppIcons.Repeat,
-                            contentDescription = "Repeats",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp).align(Alignment.CenterVertically),
-                        )
-                    }
-                    if (listName != null) {
-                        Text(
-                            text = "· $listName",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (task.note != null) {
-                        Text(
-                            text = "· Note",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                TaskMeta(
+                    text = dueText,
+                    listName = listName,
+                    repeats = task.repeats,
+                    color = if (overdue) JustDoItTheme.brandColors.overdue else MaterialTheme.colorScheme.onSurfaceVariant,
+                    hasNote = task.note != null,
+                )
             }
         }
     }

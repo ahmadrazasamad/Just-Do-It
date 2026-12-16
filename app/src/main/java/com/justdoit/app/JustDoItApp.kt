@@ -11,6 +11,8 @@ import com.justdoit.app.data.settings.ThemeSetting
 import com.justdoit.app.reminders.ApplicationScope
 import com.justdoit.app.reminders.ReminderNotifications
 import com.justdoit.app.reminders.ReminderScheduler
+import com.justdoit.app.speech.SpeechRechecker
+import com.justdoit.app.speech.SpeechWaiting
 import com.justdoit.app.trash.TrashCleanupWorker
 import com.justdoit.app.widget.WidgetRefresh
 import dagger.hilt.android.HiltAndroidApp
@@ -37,6 +39,8 @@ class JustDoItApp : Application(), Configuration.Provider {
     @Inject lateinit var theme: ThemeSetting
     @Inject lateinit var backup: BackupManager
     @Inject lateinit var backupNotifications: BackupNotifications
+    @Inject lateinit var speechWaiting: SpeechWaiting
+    @Inject lateinit var speechRechecker: SpeechRechecker
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
@@ -58,8 +62,15 @@ class JustDoItApp : Application(), Configuration.Provider {
         scope.launch {
             combine(repo.observeChangeCounter(), settings.summary) { _, _ -> }
                 .debounce(300)
-                .collectLatest { scheduler.sync() }
+                .collectLatest {
+                    scheduler.sync()
+                    // A reminder waiting to be read aloud is dropped once it no longer applies
+                    // (task done, deleted or snoozed).
+                    speechRechecker.prune()
+                }
         }
+        // Read aloud switched off: nothing waiting is spoken any more.
+        scope.launch { settings.readAloud.collect { on -> if (!on) speechWaiting.clear() } }
         // The home-screen widget follows the tasks and the Light/Dark choice.
         scope.launch {
             combine(repo.observeChangeCounter(), theme.choice) { _, _ -> }

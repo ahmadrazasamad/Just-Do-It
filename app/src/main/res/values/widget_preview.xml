@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The widget picker's preview on Android 12-14 (layout/widget_preview.xml): example tasks, not
+    real ones, in the widget's own colours. Android 15+ draws a live preview instead
+    (TasksWidget.providePreview). The colours follow the theme (values-night has the dark ones).
+-->
+<resources>
+    <color name="widget_preview_background">#FFF6F9FC</color>
+    <color name="widget_preview_row">#FFFFFFFF</color>
+    <color name="widget_preview_text">#FF0B1220</color>
+    <color name="widget_preview_secondary">#FF5B6B82</color>
+    <color name="widget_preview_blue">#FF0066EB</color>
+    <color name="widget_preview_overdue">#FFC8293B</color>
+
+    <string name="widget_preview_count">4 tasks</string>
+    <string name="widget_preview_task_1">Pay the electricity bill</string>
+    <string name="widget_preview_due_1">Sat 12 Dec, 6:00 pm</string>
+    <string name="widget_preview_task_2">Buy milk and bread</string>
+    <string name="widget_preview_due_2">Sun 13 Dec, 5:30 pm</string>
+    <string name="widget_preview_task_3">Call the plumber</string>
+    <string name="widget_preview_due_3">Sun 13 Dec, 7:00 pm</string>
+</resources>
