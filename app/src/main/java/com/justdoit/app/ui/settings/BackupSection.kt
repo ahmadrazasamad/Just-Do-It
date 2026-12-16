@@ -32,7 +32,7 @@ import com.justdoit.app.backup.ImportMode
 import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.DueFormat
 import com.justdoit.app.ui.common.countOf
-import com.justdoit.app.ui.common.number
+import com.justdoit.app.ui.common.countsOf
 import com.justdoit.app.ui.theme.JustDoItTheme
 import com.justdoit.app.ui.theme.inHeadingFont
 import java.time.LocalDateTime
@@ -146,9 +146,7 @@ fun BackupSection(viewModel: BackupViewModel, format: DueFormat) {
                 text = {
                     Column {
                         Text(
-                            "The backup$from has ${countOf(data.lists.size, "list")} and " +
-                                "${countOf(data.activeTasks + data.completedTasks + data.trashedTasks, "task")}: " +
-                                "${number(data.activeTasks)} active, ${number(data.completedTasks)} completed and ${number(data.trashedTasks)} deleted.",
+                            backupContentsText(data.lists.size, data.activeTasks, data.completedTasks, data.trashedTasks, from),
                         )
                         Spacer(Modifier.size(12.dp))
                         Text("Merge", style = MaterialTheme.typography.titleSmall.inHeadingFont())
@@ -200,4 +198,14 @@ fun BackupSection(viewModel: BackupViewModel, format: DueFormat) {
 
 private fun stamp(at: LocalDateTime, format: DueFormat, viewModel: BackupViewModel): String =
     "${format.date(at.toLocalDate(), viewModel.today())}, ${format.time(at.toLocalTime())}"
+
+/**
+ * What a backup holds, naming only the kinds of task it has: "The backup has 2 lists and
+ * 5 tasks: 4 active and 1 completed." or "…and 3 tasks: 3 deleted." ([from] is " from …" or "").
+ */
+internal fun backupContentsText(lists: Int, active: Int, completed: Int, trashed: Int, from: String = ""): String {
+    val total = active + completed + trashed
+    val kinds = if (total == 0) "" else ": " + countsOf(listOf(active to "active", completed to "completed", trashed to "deleted"), noun = "")
+    return "The backup$from has ${countOf(lists, "list")} and ${countOf(total, "task")}$kinds."
+}
 

@@ -1,6 +1,7 @@
 package com.justdoit.app.speech
 
 import android.app.AlarmManager
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.justdoit.app.data.db.FakeTime
@@ -12,10 +13,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 
-/** Reminders waiting to be spoken: one shared re-check alarm, stored, and the 10-minute cap. */
+/**
+ * Reminders waiting to be spoken: one shared re-check alarm, stored, and the 10-minute cap.
+ *
+ * Runs on a plain Application, not the app's own: the app's start-up work drops waiting items
+ * whose task doesn't exist (tasks 1 and 2 here don't), and when it ran mid-test it cancelled
+ * the alarm a test was checking (QA-015).
+ */
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class SpeechWaitingTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -30,8 +39,12 @@ class SpeechWaitingTest {
 
     @Before
     fun setUp() {
+        // Every test starts with nothing stored and no alarm set.
+        context.getSharedPreferences("speech_waiting", Context.MODE_PRIVATE).edit().clear().commit()
+        val manager = context.getSystemService(AlarmManager::class.java)
+        alarms.scheduledAlarms.forEach { alarm -> alarm.operation?.let(manager::cancel) }
+        assertTrue(alarms.scheduledAlarms.isEmpty())
         waiting = SpeechWaiting(context, time)
-        waiting.clear()
     }
 
     @Test

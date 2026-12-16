@@ -22,12 +22,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * What the reminder alarms and the notification buttons do, against a real (in-memory)
  * database. Now is Fri 11 Dec 2026, 10:00 UTC.
+ *
+ * Runs on a plain Application, not the app's own: the app's start-up sync (on its own, empty
+ * database) removes shown reminders it doesn't know, and when it ran mid-test it removed this
+ * test's notifications (same cause as QA-015).
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class ReminderActionsTest : DbTestBase() {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()

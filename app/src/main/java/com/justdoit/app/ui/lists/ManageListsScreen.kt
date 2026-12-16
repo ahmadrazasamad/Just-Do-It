@@ -74,8 +74,8 @@ import com.justdoit.app.ui.common.AppIcons
 import com.justdoit.app.ui.common.ShowMessages
 import com.justdoit.app.ui.common.countOf
 import com.justdoit.app.ui.common.counterText
+import com.justdoit.app.ui.common.countsOf
 import com.justdoit.app.ui.common.limitInput
-import com.justdoit.app.ui.common.number
 import com.justdoit.app.ui.theme.JustDoItTheme
 
 /** Lists: add, rename, reorder (drag the handle), make default, delete. */
@@ -153,19 +153,12 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
     }
     val trashAutoEmpty by viewModel.trashAutoEmpty.collectAsStateWithLifecycle()
     pendingDelete?.let { pending ->
-        val active = pending.counts.active
-        val completed = pending.counts.completed
         AlertDialog(
             onDismissRequest = viewModel::cancelDelete,
             title = { Text("Delete ${pending.list.name}?") },
             text = {
                 Text(
-                    if (pending.counts.total == 0) {
-                        "The empty list moves to Trash. You can restore it from Trash."
-                    } else {
-                        "Moves ${number(active)} active and ${number(completed)} completed ${if (pending.counts.total == 1) "task" else "tasks"} " +
-                            "to Trash, together with the list. You can restore them all from Trash with \"Restore list\"."
-                    } + TrashTexts.afterDays(trashAutoEmpty),
+                    deleteListText(pending.counts.active, pending.counts.completed) + TrashTexts.afterDays(trashAutoEmpty),
                 )
             },
             confirmButton = {
@@ -175,6 +168,18 @@ fun ManageListsScreen(viewModel: ManageListsViewModel, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = viewModel::cancelDelete) { Text("Cancel") } },
         )
+    }
+}
+
+/**
+ * The Delete list confirmation, naming only the counts that aren't 0: "Moves 1 task…" (none
+ * completed), "Moves 3 completed tasks…" (none active), "Moves 2 active and 1 completed task…".
+ */
+internal fun deleteListText(active: Int, completed: Int): String = when {
+    active + completed == 0 -> "The empty list moves to Trash. You can restore it from Trash."
+    else -> {
+        val tasks = if (completed == 0) countOf(active, "task") else countsOf(listOf(active to "active", completed to "completed"), "task")
+        "Moves $tasks to Trash, together with the list. You can restore them all from Trash with \"Restore list\"."
     }
 }
 
